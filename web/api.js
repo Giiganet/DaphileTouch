@@ -226,6 +226,8 @@ const LMS = (() => {
     trackArts: (ids) => q(["titles", 0, ids.length, "track_id:" + ids.join(","), "tags:cjo"]),
     /* 一批曲目的完整信息，标签和 status 一样（临时条目对回曲库后顶替用；只读） */
     tracksById: (ids) => q(["titles", 0, ids.length, "track_id:" + ids.join(","), STATUS_TAGS]),
+    /* 一批曲目各属哪张专辑（「我的喜爱」按专辑归类用；只读）：返回 id、album_id、album、artist */
+    trackAlbums: (ids) => q(["titles", 0, ids.length, "track_id:" + ids.join(","), "tags:alAe"]),
 
     /* ---------- CD（靠 LMS 的 CDplayer 插件：读盘、查曲名、cdplay:// 播放都在插件里） ---------- */
     /* 插件在不在：can 是只读查询，在 = 1 */

@@ -22,8 +22,8 @@ const Views = (() => {
   const UNIT = { albums: "张", recent: "张", artists: "位", songs: "首",
     folders: "项", playlists: "个", favorites: "项", cd: "首" };
   const fmtCount = (n, unit) => (n === undefined || n === null || n === "") ? "" : `${n} ${unit || ""}`.trim();
-  const setCount = (n) => {
-    document.getElementById("pick-count").textContent = fmtCount(n, UNIT[rootView]);
+  const setCount = (n, unit) => {
+    document.getElementById("pick-count").textContent = fmtCount(n, unit || UNIT[rootView]);
   };
   const setTitle = (t, n, unit) => {
     document.getElementById("view-title").textContent = t;
@@ -540,13 +540,50 @@ const Views = (() => {
     if (box) pager = probeFolders(box);   // 换页面时 reset() 会停掉它
   }
 
+  /* ---------- 「播放 ⌄」的小菜单（12-02，喜爱与将来别处共用） ----------
+     样式沿用齿轮菜单（.set-pop / .set-item），贴在按键下方右对齐，放不下时往上挪。
+     items: [{ v, ico, title, sub }]；返回选中的 v；点菜单外、按 Esc、换页时返回 null */
+  const CHEV = `<svg class="pm-chev" viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 6.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const PLAY_ICO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13L18.5 12z"/></svg>`;
+  const SHUF_ICO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h3.2c2 0 3.2 1 4.3 2.6l2.1 3.2c1 1.6 2.3 2.6 4.3 2.6h3"/><path d="M3.5 17h3.2c1.4 0 2.4-.5 3.2-1.4M13.6 8.4c.8-.9 1.8-1.4 3.2-1.4h3.6"/><path d="M18 4.5L20.5 7 18 9.5M18 14.5l2.5 2.5-2.5 2.5"/></svg>`;
+  function favPlayMenu(btn, items) {
+    let pop = document.getElementById("fav-pm-pop");
+    if (!pop) { pop = document.createElement("div"); pop.id = "fav-pm-pop"; pop.className = "set-pop fav-pm-pop"; pop.setAttribute("role", "menu"); document.body.appendChild(pop); }
+    pop.innerHTML = items.map((it) => `<button class="set-item" role="menuitem" data-v="${it.v}"><span class="set-ico">${it.ico}</span><span class="set-txt"><span class="set-title">${esc(it.title)}</span><span class="set-sub">${esc(it.sub)}</span></span></button>`).join("");
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect();
+    pop.style.bottom = "auto";
+    pop.style.top = Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 8) + "px";
+    pop.style.left = Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)) + "px";
+    btn.setAttribute("aria-expanded", "true"); btn.classList.add("on");
+    const me = current;
+    return new Promise((done) => {
+      const close = (v) => {
+        pop.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.classList.remove("on");
+        document.removeEventListener("pointerdown", out, true); document.removeEventListener("keydown", key); clearInterval(watch);
+        done(v);
+      };
+      // 按在菜单外：只关菜单，这一下不再触发别的（和齿轮菜单一样）
+      // 菜单开着时再点「播放」也只是关菜单。紧跟的那次 click 在 800ms 内吞掉（拖动没产生 click 时不误吞下一次）
+      const out = (e) => { if (pop.contains(e.target)) return; e.stopPropagation(); swallow(); close(null); };
+      const swallow = () => { const t0 = Date.now();
+        const eat = (e) => { document.removeEventListener("click", eat, true); if (Date.now() - t0 < 800) { e.stopPropagation(); e.preventDefault(); } };
+        document.addEventListener("click", eat, true); setTimeout(() => document.removeEventListener("click", eat, true), 800); };
+      const key = (e) => { if (e.key === "Escape") close(null); };
+      const watch = setInterval(() => { if (current !== me || !btn.isConnected) close(null); }, 300);
+      pop.onclick = (e) => { const it = e.target.closest("[data-v]"); if (it) close(it.dataset.v); };
+      setTimeout(() => { document.addEventListener("pointerdown", out, true); document.addEventListener("keydown", key); }, 0);
+    });
+  }
   /* ---------- 窗口标题栏的「删除」（喜爱、播放列表一览、播放列表里的曲目共用） ----------
      平时只有一个浅红色「删除」键；点它进入选择状态：点行打勾，标题栏变成「全选」「取消」「删除（N）」，
      点「删除（N）」弹窗确认后才删。没有「一键全部删除」，要全删就先点「全选」。
      opt.items 条目数组；opt.el 列表元素（加 selecting 类）；opt.rowSel 可勾选的行（带 data-i）；
      opt.ask(picks, all) 返回 ask() 的参数；opt.remove(picks) 执行删除并返回条数；opt.done(n) 提示文字；opt.reload() 删后重读；
-     opt.tools() 可选：平时在「删除」前面多放的键（html，键上带 data-favtool），点了调 opt.tool(btn)。返回 draw()，供外部重画标题栏 */
-  const TRASH = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>`;
+     opt.tools() 可选：平时在「删除」前面多放的键（html，键上带 data-favtool），点了调 opt.tool(btn)。返回 draw()，供外部重画标题栏。
+     opt.sync() 可选：每次重画标题栏前调用（按专辑时用来按单曲的勾选算专辑行是全勾 / 部分 / 没勾）；
+     opt.selClick(e) 可选：接管选择状态下的点击（按专辑时专辑行一次勾整张、箭头展开）。 */
+    const TRASH = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>`;
   function selDelete(opt) {
     const me = current, mine = () => current === me;
     const box = document.getElementById("fav-tools"), el = opt.el, act0 = document.getElementById("view-act");
@@ -554,6 +591,7 @@ const Views = (() => {
     const rows = () => (el ? [...el.querySelectorAll(opt.rowSel)] : []);
     const picked = () => rows().filter((r) => r.classList.contains("sel")).map((r) => opt.items[r.dataset.i]);
     const draw = () => {
+      if (opt.sync) opt.sync();   // 例如按专辑时：按单曲的勾选算专辑行是「全勾 / 部分勾 / 没勾」
       const n = picked().length;
       const all = !!opt.items.length && n === opt.items.length;
       box.innerHTML = selecting
@@ -596,8 +634,10 @@ const Views = (() => {
     const base = content().onclick;
     content().onclick = (e) => {
       if (!selecting) return base && base(e);
+      if (busy) return;
+      if (opt.selClick) { opt.selClick(e); return draw(); }   // 自定义勾法（按专辑：专辑行一次勾整张，箭头展开）
       const r = e.target.closest(opt.rowSel);
-      if (!r || busy) return;
+      if (!r) return;
       r.classList.toggle("sel");
       draw();
     };
@@ -679,6 +719,7 @@ const Views = (() => {
       },
       done: (n) => `已删除 ${n} 个播放列表`,
       reload: () => go("playlists"),
+      round: true,   // 12-02 用户要求：和我的喜爱一样，只留垃圾桶圆键，不写「删除」
     });
   }
 
@@ -928,6 +969,80 @@ const Views = (() => {
     if (S.favChanged) S.favChanged();
     return n;
   }
+  /* ---------- 「我的喜爱」按专辑排列（12-02 用户要求；同日改为默认就按专辑，去掉「按专辑」开关） ----------
+     同一张专辑的喜爱合成一行：行尾「＋」把这张专辑在喜爱里的曲目加到当前播放末尾，点行展开单曲。
+     曲目属于哪张专辑要知道曲库里的曲目 id——喜爱项本身不带专辑信息，从封面地址 music/<曲目id>/cover 取，
+     再问一次 LMS（titles track_id:…，只读）。不在曲库里（占位图）的喜爱查不到专辑，仍旧按单曲行放在最后。
+     封面编号过期（曲库重扫后同一文件换了编号）的，再按文件地址到所在文件夹找回现在的编号。 */
+  async function favAlbums(items) {
+    const ids = [...new Set(items.filter((it) => it.add && it.thumb).map((it) => String(it.thumb)))];
+    const byId = new Map();
+    for (let i = 0; i < ids.length; i += 200) {
+      const r = await LMS.trackAlbums(ids.slice(i, i + 200)).catch(() => ({}));
+      for (const t of r.titles_loop || []) byId.set(String(t.id), t);
+    }
+    /* 编号过期（12-02 实例：「I Believe - ShinSeungHoon」喜爱里记的是 music/74671，曲库重扫后同一文件变成 76073）：
+       封面编号查不到的，按喜爱记的文件地址到所在文件夹找现在的编号（musicfolder，只读，和喜爱核对同一个查询；
+       不用 songinfo url:，它发现文件不在会把曲目从曲库删掉），再查一次专辑 */
+    const idOf = new Map();   // 喜爱项 → 现在的曲库编号
+    for (const it of items) if (it.add && it.thumb && byId.has(String(it.thumb))) idOf.set(it, String(it.thumb));
+    const stale = items.filter((it) => it.add && !idOf.has(it) && /^file:/.test(it.url) && !it.url.includes("#"));
+    const dirs = [...new Set(stale.map((it) => it.url.slice(0, it.url.lastIndexOf("/"))))];
+    const fresh = [];
+    for (const d of dirs) {
+      let loop = [];
+      try { loop = (await LMS.folderFiles(d)).folder_loop || []; } catch (_) { continue; }
+      const byPath = new Map(loop.filter((x) => x.url && x.id > 0).map((x) => [fileOf(x.url), String(x.id)]));
+      for (const it of stale) if (it.url.startsWith(d + "/")) { const id = byPath.get(fileOf(it.url)); if (id) { idOf.set(it, id); fresh.push(id); } }
+    }
+    const more = [...new Set(fresh)].filter((id) => !byId.has(id));
+    for (let i = 0; i < more.length; i += 200) {
+      const r = await LMS.trackAlbums(more.slice(i, i + 200)).catch(() => ({}));
+      for (const t of r.titles_loop || []) byId.set(String(t.id), t);
+    }
+    const groups = new Map(), rest = [];
+    for (const it of items) {
+      const t = idOf.has(it) ? byId.get(idOf.get(it)) : null;
+      if (!t || !t.album_id) { rest.push(it); continue; }
+      const k = String(t.album_id);
+      if (!groups.has(k)) groups.set(k, { id: k, name: t.album || "未知专辑", artist: t.artist || t.albumartist || "", items: [] });
+      groups.get(k).items.push(it);
+    }
+    for (const g of groups.values()) g.n = g.items.length;   // 喜爱里这一张专辑有几首
+    return { groups: [...groups.values()], rest };
+  }
+  /* 按专辑的行（12-02 用户要求）：每张专辑一行，行尾「＋」把这张专辑在喜爱里的曲目加入当前播放，再后面是展开箭头；
+     点这一行（「＋」以外的地方）在下面展开这一张的单曲，点单曲行加入那一首，再点一行收起。
+     勾选删除（12-02 用户要求）以单曲为单位：每首（专辑里的、单项、子收藏夹）带 data-i，顺序同 favorites() 里的 selItems；
+     专辑行本身没有 data-i，它的勾是汇总：整张勾上 / 勾了一部分 / 没勾。 */
+  const favAlbumHtml = (groups, rest, dirs) => {
+    if (!groups.length && !rest.length && !dirs.length) return empty("没有内容");
+    const folders = dirs.map((it, k) => `<li data-i="${it.si}" data-dir="${k}">
+        ${it.lead || ""}
+        <div class="grow">${esc(it.name)}</div>
+        <span style="color:var(--text3)">›</span>
+      </li>`).join("");
+    const rows = groups.map((g, gi) => {
+      const cov = (g.items.find((it) => it.thumb) || {}).thumb;
+      const kids = g.items.map((it, i) => `<li class="kid" data-kid="${gi}.${i}" data-i="${it.si}">
+          ${it.thumb !== undefined ? thumb(it.thumb, it.fmt) : `<span class="lead">${PLUS}</span>`}
+          <div class="grow">${esc(it.name)}</div>
+        </li>`).join("");
+      return `<li class="alb" data-alb="${esc(g.id)}" aria-expanded="false">
+        ${cov ? thumb(cov) : `<div class="thumb fmt-ph" aria-hidden="true"></div>`}
+        <div class="grow">${esc(g.name)}<div class="sub">${esc([g.artist, g.n + " 首"].filter(Boolean).join(" · "))}</div></div>
+        <button class="add-btn" data-albadd aria-label="加入这张专辑" title="加入这张专辑">${PLUS}</button>
+        <button class="alb-fold" data-albfold aria-label="展开单曲" title="展开单曲"><svg class="alb-chv" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </li>
+      <li class="alb-kids" data-kids="${esc(g.id)}" hidden><ul class="list kids">${kids}</ul></li>`;
+    }).join("");
+    const singles = rest.map((it, i) => `<li data-i="${it.si}" data-r="${i}">
+        ${it.thumb !== undefined ? thumb(it.thumb, it.fmt) : (it.lead || "")}
+        <div class="grow">${esc(it.name)}<div class="sub">不在曲库里，没法按专辑归类</div></div>
+      </li>`).join("");
+    return `<ul class="list alb-list" id="ls">${folders}${rows}${singles}</ul>`;
+  };
+
   async function favorites(arg) {
     const r = await LMS.favorites(arg && arg.id);
     // 行首：收藏夹用文件夹图标；曲目用专辑封面——image 为 music/<曲目id>/cover.png 时取该曲目封面，
@@ -942,9 +1057,6 @@ const Views = (() => {
         add: Number(f.isaudio) ? () => LMS.addFavorite(f.id) : null,
       };
     });
-    list(arg ? arg.name : "", items, (f) => {
-      if (f.more) open("favorites", { id: f.id, name: f.name });
-    });
     const me = current, mine = () => current === me;
     const reload = () => go("favorites", arg);
     const fixable = () => items.filter((it) => it.gone && it.gone.twin);
@@ -957,24 +1069,139 @@ const Views = (() => {
       try { const n = await favReplace(arg, picks); toast(n ? `已更新 ${n} 项喜爱` : "没找到新文件，未更新"); } catch (e) { toast("更新失败：" + e.message); }
       if (mine()) reload();
     };
+    /* 「播放」「加入」（11-30）：放在右上角圆形删除键前面。这一层里的单曲按顺序整组放 / 加到末尾；
+       收藏夹（子文件夹）和已核对为文件不在的不算。LMS 没有「把一层喜爱整组载入」的命令，只能一项项 favorites playlist add；
+       「播放」先清空当前播放，加完从第一首放 */
+    const tracksHere = () => items.filter((it) => it.add && !it.gone);
+    const where = arg ? `「${arg.name}」里的喜爱` : "我的喜爱";
+    const addAll = async (picks) => { for (const it of picks) await LMS.addFavorite(it.id); };
+    /* 12-02 用户要求：「播放」「加入」合成一个「播放」键，点开小菜单选「全部播放」或「随机加入」。
+       全部播放 = 原来的播放（先问，清空后按顺序放）；随机加入 = 从这一层单曲里随机挑 RAND_N 首加到当前播放末尾（不足就全部打乱加入，不自动播放） */
+    const RAND_N = 10;
+    const playAdd = () => `<button class="pill pill-play fav-pm" data-favtool data-fvplay aria-haspopup="menu" aria-expanded="false" ${tracksHere().length ? "" : "disabled"}>${PLAY}播放${CHEV}</button>`;
+    const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const playOrAdd = async (b) => {
+      const picks = tracksHere();
+      if (!picks.length || b.dataset.busy || !mine()) return;
+      const n = Math.min(RAND_N, picks.length);
+      const how = await favPlayMenu(b, [
+        { v: "all", ico: PLAY_ICO, title: "全部播放", sub: `清空当前播放，按顺序放 ${picks.length} 首` },
+        { v: "rand", ico: SHUF_ICO, title: "随机加入", sub: `随机选 ${n} 首加到当前播放末尾` },
+      ]);
+      if (!how || !mine()) return;
+      const btns = [...b.parentElement.querySelectorAll("button")];
+      const busy = (on) => btns.forEach((x) => { x.disabled = on; });
+      if (how === "rand") {
+        const pick = shuffle(picks).slice(0, n);
+        busy(true);
+        try { await addAll(pick); toast(`已随机加入${where}里的 ${pick.length} 首`); } catch (e) { toast("加入失败：" + e.message); }
+        busy(false);
+      } else {
+        await playNow(b, arg ? arg.name : "我的喜爱", `${where}（${picks.length} 首）`, async () => {
+          await LMS.clear();
+          await addAll(picks);
+          await LMS.jump(0);
+        }, busy);
+      }
+    };
+    const dirs = items.filter((it) => it.more);
+    const { groups, rest } = await favAlbums(items.filter((it) => !it.more));
+    if (!mine()) return;
+    // 勾选删除的单位：专辑里的每一首 → 单项 → 子收藏夹；si 就是行上的 data-i
+    const selItems = [...groups.flatMap((g) => g.items), ...rest, ...dirs];
+    selItems.forEach((it, i) => { it.si = i; });
+    reset(favAlbumHtml(groups, rest, dirs));
+    setTitle(arg ? arg.name : "");
+    // 数量：直接写这一层有多少首曲子（12-02 用户要求；子收藏夹不算）
+    setCount(items.filter((it) => !it.more).length, "首");
+    const addGroup = (g) => addAll(g.items);   // 这张专辑在喜爱里的曲目，按喜爱里的顺序逐个加
+    const ls = document.getElementById("ls");
+    // 展开 / 收起这一张的单曲
+    const fold = (li) => {
+      const box = ls.querySelector(`li[data-kids="${li.dataset.alb}"]`);
+      if (!box) return;
+      box.hidden = !box.hidden;
+      li.setAttribute("aria-expanded", String(!box.hidden));
+      const b = li.querySelector("[data-albfold]");
+      if (b) { b.setAttribute("aria-label", box.hidden ? "展开单曲" : "收起单曲"); b.title = b.getAttribute("aria-label"); }
+    };
+    const kidRows = (li) => [...ls.querySelectorAll(`li[data-kids="${li.dataset.alb}"] li[data-i]`)];
+    content().onclick = (e) => {
+      const ab = e.target.closest("[data-albadd]");
+      const li = e.target.closest("li[data-alb]");
+      const kid = e.target.closest("li[data-kid]");
+      if (ab && li) {   // 行尾「＋」：这张专辑在喜爱里的曲目加到当前播放末尾（不自动播放，窗口不关）
+        const g = groups.find((x) => x.id === li.dataset.alb);
+        if (g) addRow(li, () => addGroup(g), `「${g.name}」的 ${g.n} 首`);
+        return;
+      }
+      if (li) { fold(li); return; }   // 点这一行（含箭头）：展开 / 收起单曲
+      if (kid) {   // 展开后的单曲行：加入这一首（文件已不在的：问怎么处理）
+        const [gi, i] = kid.dataset.kid.split(".").map(Number);
+        const it = groups[gi] && groups[gi].items[i];
+        if (it && it.tap) return it.tap(kid);
+        if (it && it.add) addRow(kid, it.add, it.name);
+        return;
+      }
+      const row = e.target.closest("li[data-i]");
+      if (!row) return;
+      if (row.dataset.dir !== undefined) {   // 子收藏夹：进入
+        const f = dirs[row.dataset.dir];
+        if (f) open("favorites", { id: f.id, name: f.name });
+        return;
+      }
+      const it = rest[row.dataset.r];
+      if (it && it.tap) return it.tap(row);
+      if (it && it.add) addRow(row, it.add, it.name);
+    };
+    /* 删除（12-02 用户要求）：进入选择后「＋」收起，只剩箭头。
+       点箭头 = 展开 / 收起单曲；点专辑行其余地方 = 整张勾上（已整张勾上再点 = 全部取消）；展开后点单曲 = 只勾这一首。
+       专辑行的圈：整张勾上是红底白勾，只勾了一部分是红底白横杠（part），没勾是空圈 */
     const draw = selDelete({
-      items, el: document.getElementById("ls"), rowSel: "li[data-i]",
-      ask: (picks, all) => ({ title: "从喜爱删除？", msg: `将把${picks.length === 1 ? `「${picks[0].name}」` : all ? `这里的全部 ${picks.length} 项` : `选中的 ${picks.length} 项`}从「我的喜爱」里删除。只是移出喜爱，不会删除音乐文件。`, ok: "删除", danger: true, icon: "trash" }),
+      items: selItems, el: ls, rowSel: "li[data-i]",
+      sync: () => ls && ls.querySelectorAll("li[data-alb]").forEach((li) => {   // 喜爱删空时没有 #ls
+        const ks = kidRows(li), n = ks.filter((k) => k.classList.contains("sel")).length;
+        li.classList.toggle("sel", !!ks.length && n === ks.length);
+        li.classList.toggle("part", n > 0 && n < ks.length);
+        li.setAttribute("aria-checked", n === 0 ? "false" : n === ks.length ? "true" : "mixed");
+      }),
+      selClick: (e) => {
+        const li = e.target.closest("li[data-alb]");
+        if (li && e.target.closest("[data-albfold]")) return fold(li);
+        if (li) {
+          const ks = kidRows(li), on = !ks.every((k) => k.classList.contains("sel"));
+          ks.forEach((k) => k.classList.toggle("sel", on));
+          return;
+        }
+        const r = e.target.closest("li[data-i]");
+        if (r) r.classList.toggle("sel");
+      },
+      ask: (picks, all) => {
+        const set = new Set(picks);
+        const whole = groups.filter((g) => g.items.every((it) => set.has(it)));
+        const g1 = whole.length === 1 && whole[0].items.length === picks.length ? whole[0] : null;
+        const what = all ? `这里的全部 ${picks.length} 项`
+          : g1 ? `「${g1.name}」的 ${picks.length} 首`
+          : picks.length === 1 ? `「${picks[0].name}」`
+          : whole.length ? `选中的 ${picks.length} 项（含 ${whole.length} 张整张专辑）` : `选中的 ${picks.length} 项`;
+        return { title: "从喜爱删除？", msg: `将把${what}从「我的喜爱」里删除。只是移出喜爱，不会删除音乐文件。`, ok: "删除", danger: true, icon: "trash" };
+      },
       remove: (picks) => favRemove(arg, picks),
       done: (n) => `已从喜爱删除 ${n} 项`,
       reload,   // 删后 LMS 重新编号，整页重读
-      tools: () => (fixable().length ? `<button class="pill fav-b fav-fix" data-favtool>更新（${fixable().length}）</button>` : ""),
-      tool: () => fixAll(fixable()),
+      // 顶部「播放 ⌄」：全部播放 / 随机加入，对象是这一层全部单曲喜爱
+      tools: () => (fixable().length ? `<button class="pill fav-b fav-fix" data-favtool>更新（${fixable().length}）</button>` : "") + playAdd(),
+      tool: (b) => (b.hasAttribute("data-fvplay") ? playOrAdd(b) : fixAll(fixable())),
+      round: true,   // 11-30 用户要求：只留垃圾桶圆键，不写「删除」
     });
-    // 列表先显示出来，再到磁盘上核对；核对完给失效的行加标记
+    // 列表先显示出来，再到磁盘上核对；核对完给失效的行（专辑里的单曲行、单项行）加标记
     if (!(await favCheck(items)) || !mine()) return;
-    const ls = document.getElementById("ls");
-    items.forEach((it, i) => {
-      if (!it.gone) return;
-      const li = ls && ls.querySelector(`li[data-i="${i}"]`);
-      if (!li) return;
+    for (const it of items) {
+      const li = it.gone && ls && ls.querySelector(`li[data-i="${it.si}"]`);
+      if (!li) continue;
       li.classList.add("fav-gone");
       const g = li.querySelector(".grow");
+      const old = g.querySelector(".sub"); if (old) old.remove();
       g.insertAdjacentHTML("beforeend", `<div class="sub gone">${it.gone.twin ? `已换成 ${esc(extOf(it.gone.twin))}：${esc(it.gone.twin)}` : "文件已不在（被删除、改名或移动）"}</div>`);
       it.tap = it.gone.twin ? () => fixAll([it]) : async () => {
         if (!await ask({ title: "文件已不在", icon: "trash", danger: true, ok: "从喜爱删除",
@@ -982,8 +1209,8 @@ const Views = (() => {
         try { await favRemove(arg, [it]); toast("已从喜爱删除 1 项"); } catch (e) { toast("删除失败：" + e.message); }
         if (mine()) reload();
       };
-    });
-    draw();
+    }
+    draw();   // 「更新（N）」键跟着出现
   }
 
   /* ---------- 搜索（侧边栏「搜索」或顶部搜索框） ---------- */

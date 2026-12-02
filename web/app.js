@@ -673,7 +673,7 @@ function renderQueue(loop, curIdx) {
   $("btn-clear").disabled = !loop.length;  // 空队列不能清除：灰色不可点
   document.body.classList.toggle("q-empty", !loop.length);   // 空列表加入中：转圈放列表中间，标题行不重复显示
   if (!loop.length) {
-    box.innerHTML = `<div class="empty"><span class="e-msg">当前播放列表是空的。<br>从左侧资料库选择分类，在右侧弹出的窗口里选曲加入。</span><span class="e-add"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>正在加入…</span></div>`;
+    box.innerHTML = `<div class="empty"><span class="e-msg"><svg class="e-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M24 46V14l28-6v32"/><circle cx="17" cy="46" r="7"/><circle cx="45" cy="40" r="7"/><path d="M24 22l28-6"/></svg><span class="e-t1">当前播放列表为空。</span><span class="e-t2">从左侧资料库里的分类中选择曲目点击加入。</span></span><span class="e-add"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>正在加入…</span></div>`;
     return;
   }
   box.innerHTML = `<table class="tracks cur-table"><thead><tr>

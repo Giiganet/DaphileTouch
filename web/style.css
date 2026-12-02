@@ -728,6 +728,12 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
 body.q-adding #cur-count { display: none; }
 body.q-empty .cur-adding { display: none; }
 #cur-list .empty .e-add { display: none; }
+/* 12-02 空列表提示：上面一个大音符（线条图标，跟主题变色），下面两行字 */
+#cur-list .empty .e-msg { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 24px; }
+#cur-list .empty .e-ico { width: 72px; height: 72px; margin-bottom: 12px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+#cur-list .empty .e-ico circle { fill: currentColor; }
+#cur-list .empty .e-t1 { font-size: 17px; font-weight: 600; color: var(--text); }
+#cur-list .empty .e-t2 { font-size: 14px; line-height: 1.5; }
 body.q-adding #cur-list .empty .e-msg { display: none; }
 body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 #cur-list .empty .e-add svg { animation: add-spin .8s linear infinite; }
@@ -745,8 +751,9 @@ body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: cente
 .picker.is-search .filter { grid-column: 2; width: 100%; min-width: 0; }
 .picker.is-search #btn-pick-close { grid-column: 3; justify-self: end; }
 
-/* 「存为播放列表」靠近「清除」：两键间距 10px → 4px（触控区不重叠） */
-.topbar #btn-save { margin-right: -6px; }
+/* 「存为播放列表」：灰色胶囊键（图标 + 「存为列表」，同「＋ 加入」的灰底），12-02 起代替原来的纯图标键 */
+.topbar #btn-save { flex: none; height: 30px; padding: 0 12px 0 10px; font-size: 13px; }
+.topbar #btn-save:disabled { opacity: .35; }
 
 /* 选曲窗口右上角的查找框：「搜索」页居中加长；艺人、专辑、歌曲在右上角（只查本分类，11-25）；其他分类不显示 */
 .picker:not(.is-search):not(.has-find) .filter { display: none; }
@@ -1021,6 +1028,33 @@ body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: cente
 .pill.pill-add:hover { background: #d2d2d8; }
 :root[data-theme="dark"] .pill.pill-add:hover { background: #46464a; }
 .pl-acts.named { gap: 10px; }
+/* ---------- 我的喜爱：按专辑排列（12-02） ----------
+   专辑行尾「＋」加入这张专辑在喜爱里的曲目，再后面是展开箭头；点行在下面展开单曲（再点收起）。
+   勾选删除：以单曲为单位，专辑行只做汇总（全勾 / 部分 / 没勾） */
+.list.alb-list li.alb { gap: 10px; cursor: pointer; }
+.list.alb-list li.alb .alb-fold { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 36px; margin: 0 -6px 0 -4px; padding: 0; border: 0; background: none; color: var(--text3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.list.alb-list li.alb .alb-chv { flex: none; transition: transform .16s ease; }
+/* 勾选删除：「＋」收起，只留箭头；展开单曲的外层不画圈；专辑行只勾了一部分时圈里画白横杠 */
+.list.alb-list.selecting li.alb [data-albadd] { display: none; }
+.list.alb-list.selecting li.alb-kids::before { content: none; }
+.list.alb-list.selecting li.alb.part::before {
+  box-shadow: none;
+  background: var(--danger) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M7 12h10'/%3E%3C/svg%3E") center / 11px no-repeat;
+}
+.list.alb-list li.alb[aria-expanded="true"] .alb-chv { transform: rotate(90deg); }
+.list.alb-list li.alb-kids { display: block; padding: 0; border-bottom: 0; }   /* 分割线由每一首单曲自己带，避免和专辑行的下边线叠成一条粗线 */
+.list.alb-list li.alb-kids[hidden] { display: none; }
+.list.alb-list .kids li.kid { min-height: 42px; padding: 2px 8px 2px 31px; cursor: pointer; }   /* 单曲之间也有横线（12-02 用户要求）：用基础样式的下边线 */
+.list.alb-list .kids li.kid .thumb { width: 32px; height: 32px; }
+.list.alb-list .kids li.kid .grow { font-size: 13px; color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .list.alb-list li.alb .alb-chv { transition: none; } }
+/* 12-02 喜爱页「播放 ⌄」：点开小菜单（全部播放 / 随机加入），菜单沿用齿轮菜单的 .set-pop / .set-item */
+.fav-tools .fav-pm .pm-chev { margin-left: -1px; opacity: .8; transition: transform .16s ease; }
+.fav-tools .fav-pm.on .pm-chev { transform: rotate(180deg); }
+.fav-pm-pop { width: 248px; }
+.fav-pm-pop .set-ico svg { width: 20px; height: 20px; }
+.fav-pm-pop [data-v="all"] .set-ico svg { fill: currentColor; stroke-width: 1.4; }
+@media (prefers-reduced-motion: reduce) { .fav-tools .fav-pm .pm-chev { transition: none; } }
 .pl-acts.named .pill:disabled { opacity: .45; cursor: default; }
 
 /* 11-24：单曲行首缩略图（歌曲、播放列表里的曲目）：32px 圆角方块，同「当前播放」；没有封面写格式 */

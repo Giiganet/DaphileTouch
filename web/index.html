@@ -21,7 +21,7 @@
   function later() { fit(); clearTimeout(t); t = setTimeout(fit, 350); }   // 旋转动画结束后再量一次，取最终尺寸
   fit(); addEventListener("resize", later); addEventListener("orientationchange", later); addEventListener("pageshow", later);
   if (window.visualViewport) visualViewport.addEventListener("resize", later); })();</script>
-<link rel="stylesheet" href="style.css?v=0.7.0">
+<link rel="stylesheet" href="style.css?v=0.7.1">
 </head>
 <body>
 <div class="app" id="app">
@@ -71,11 +71,11 @@
       <span class="count cur-count" id="cur-count"></span>
       <!-- 更新：当前播放里有曲目的文件被删除或换了格式时才出现（见 app.js checkQueue） -->
       <button class="pill q-fix" id="btn-qfix" hidden></button>
-      <!-- 存为播放列表：列表 + 加号（仿 SF Symbols text.badge.plus） -->
-      <button class="icon-btn" id="btn-save" aria-label="存为播放列表" title="存为播放列表" disabled>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 存为播放列表：灰色胶囊键，列表 + 加号图标（仿 SF Symbols text.badge.plus）加文字「存为列表」（12-02 用户选的 E） -->
+      <button class="pill pill-add save-pill" id="btn-save" aria-label="存为播放列表" title="存为播放列表" disabled>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3.5 6h12M3.5 11h12M3.5 16h7"/><path d="M18 13.5v7M14.5 17h7"/>
-        </svg>
+        </svg>存为列表
       </button>
       <button class="icon-btn" id="btn-clear" aria-label="清除当前播放" title="清除当前播放" disabled>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -325,7 +325,7 @@
   </button>
   <!-- 版本号：菜单最下面一行浅灰小字（tools/build.py 按 id="app-ver" 改版本号） -->
   <div class="set-sep" role="separator"></div>
-  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.0</span></div>
+  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.1</span></div>
 </div>
 
 <!-- 关机后盖住整页：提示按主机电源键开机，开机后自动刷新 -->
@@ -347,9 +347,9 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="api.js?v=0.7.0"></script>
-<script src="views.js?v=0.7.0"></script>
-<script src="rhythm.js?v=0.7.0"></script>
-<script src="app.js?v=0.7.0"></script>
+<script src="api.js?v=0.7.1"></script>
+<script src="views.js?v=0.7.1"></script>
+<script src="rhythm.js?v=0.7.1"></script>
+<script src="app.js?v=0.7.1"></script>
 </body>
 </html>

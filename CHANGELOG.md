@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-02
+
+### Added
+- **My Favorites grouped by album** (`views.js` `favAlbums()`, `favAlbumHtml()`, `fold()`, `kidRows()`; `api.js` `trackAlbums`): favorites are grouped by `album_id` with `titles … track_id:… tags:alAe` (read-only, 200 ids per call). Each group is `li.alb[data-alb]` (cover, name, artist, `button[data-albadd]` ＋, `button[data-albfold]` arrow) followed by `li.alb-kids[data-kids][hidden] > ul.list.kids > li.kid[data-kid][data-i]`; the arrow or the row toggles `hidden` and `aria-expanded`. ＋ adds the whole album. Sub-folders come first as `li[data-dir]`; favorites with no album (or a stale id) are listed last as `li[data-i][data-r]`. A stale cover id is resolved through `musicfolder url:` (never `songinfo url:`, which drops the track from the library).
+- **Play ⌄ menu** (`favPlayMenu()`, `CHEV` / `PLAY_ICO` / `SHUF_ICO`): the top Play button now opens a small menu — **全部播放** runs `playNow` (asks, clears, adds each favorite, jumps to 0); **随机加入** Fisher–Yates shuffles the tracks at this level, takes `RAND_N` = 10 and adds them without asking, clearing or playing. The popup reuses `.set-pop / .set-item`, is anchored under the button, closes on Esc, view change or an outside tap (the following click is swallowed for 800 ms).
+- **Partial selection state** (`style.css` `.list.alb-list li.alb.part::before`): a red box with a white dash when only some of an album's tracks are ticked.
+
+### Changed
+- **Deleting by track, not by album** (`selDelete` `opt.sync()` and `opt.selClick()`): `sync` runs at the top of every `draw()` and rolls the per-track ticks up to the album row (`.sel`, `.part`, `aria-checked`); `selClick` takes over tapping while selecting — the arrow still folds, the first row ticks the whole album, a track row ticks just itself. `opt.round` stays on. In selection mode `＋` is hidden (`.selecting li.alb [data-albadd]`) so the arrow is reachable. The confirm text counts tracks and names the whole albums among them. Other pages keep the default behaviour (no `sync` / `selClick`).
+- **The favorites count is a track count** (`setCount(n, unit)`): 我的喜爱 shows “N 首”, excluding sub-folders. The `favorites` entry in `UNIT` stays for other paths.
+- **存为列表** (`index.html` `#btn-save`): the bare icon button became a grey pill with the list icon and the words “存为列表”; the dialog keeps its title 存为播放列表.
+- **Empty queue** (`app.js` `renderQueue`): a note icon with “当前播放列表为空。” and “从左侧资料库里的分类中选择曲目点击加入。” instead of one long line.
+- Favorites track rows indented 31 px (half of the previous 62 px) with a hairline between them.
+
+### Removed
+- **The “按专辑” switch** (`#fav-swbox`, `.fav-sw`, `.fav-swbox`, `favAlbum` state, `albumSw()`, `toggleAlbum()`, the `tight` ResizeObserver, `.picker.tight`): My Favorites always renders grouped, so there is nothing to toggle.
+
+### Fixed
+- **Emptying My Favorites showed “加载失败”**: `draw()` called `sync()` with no `#ls`, and the `favCheck` marker queried `li[data-i]` before the list existed. Both now test `#ls` first; the page shows “没有内容”.
+
 ## [0.7.0] - 2026-11-25
 
 ### Added
