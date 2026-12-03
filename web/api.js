@@ -217,6 +217,9 @@ const LMS = (() => {
     /* 某个文件夹（url）里的曲目：取新文件的 url（LMS 自己的写法，括号、& 等不转义）。
        注意别和上面的 folderByUrl 重名——那个带 return_top:1，返回文件夹本身，信息面板点专辑名要用它 */
     folderFiles: (url) => q(["musicfolder", 0, 5000, "url:" + url, "tags:u"]),
+    /* 按关键词在曲库里找曲目，只取编号和地址（全文检索，只读，不碰磁盘也不改曲库）。
+       「我的喜爱」编号过期时按文件地址找回现在的编号用——不用 musicfolder：它会给库里没有的文件建记录、改最后扫描时间 */
+    findTracks: (term) => q(["titles", 0, 200, "search:" + term, "tags:u"]),
     favAddAt: (index, url, title) => q(["favorites", "add", "item_id:" + index, "url:" + url, "title:" + title, "type:audio"]),
     /* 节奏灯用：文件路径（CUE 分轨带 #起-止）、格式、大小、码率、时长 */
     fileInfo: async (trackId) => ({ id: trackId, ...(((await q(["titles", 0, 1, "track_id:" + trackId, "tags:uofrdT"])).titles_loop || [])[0] || {}) }),

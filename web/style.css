@@ -16,6 +16,7 @@
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
   --track: #d1d1d6;   /* 音量滑块：未填充的轨道、圆钮 */
   --knob: #ffffff;
+  --seg-thumb: #ffffff;   /* 分段控件的选中滑块 */
   --knob-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.22);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
   --side-w: 168px;
@@ -42,6 +43,7 @@
   --bar-bg: rgba(42, 42, 44, 0.94);
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
   --track: #545458;
+  --seg-thumb: #636366;
   color-scheme: dark;
   scrollbar-color: #4a4a4d transparent;
 }
@@ -679,6 +681,265 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .lcd-time { flex-basis: 200px; }
 }
 
+/* ---------- 手机窄屏（≤500px，12-02 用户定：覆盖所有 iPhone，iPad 分屏仍按平板）：底部 4 个 Tab 骨架（12-02 第 2 步，无动画） ----------
+   单列；边栏隐藏；选曲窗口改成占满内容区的整页（不滑入、不能拖宽，靠 Tab 切换）；播放条暂留原样，坐到 Tab 栏上方 */
+.tabbar, .tab-blank, .cur-dev-btn, .more-btn { display: none; }
+.ps-sheet, .ps-dim { display: none; }
+.fav-seg { display: none; }   /* 「我的喜爱」三段切换只在窄屏的喜爱 Tab 出现 */   /* 手机播放页只在窄屏出现 */
+@keyframes tab-fade-out { to { opacity: 0; } }
+.cur-table .q-alb { display: none; }   /* 专辑名第二行：只在手机窄屏显示 */
+.cur-table .cv-mark { display: none; }   /* 封面上的播放 / 暂停标记：只在手机窄屏显示（宽屏在序号列） */
+@media (max-width: 500px) {
+  :root { --side-w: 0px; --tab-h: 70px; --pw: 100vw; --accent-deep: #2242b4; }
+  :root[data-theme="dark"] { --accent-deep: #3a5fd9; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .queue, .picker-resize, #btn-pick-close { display: none !important; }
+  .main, .app.picker-open .main { padding-left: 0; transition: none; }
+  .main { padding-bottom: calc(var(--tab-h) + 96px + env(safe-area-inset-bottom, 0px)); }
+  .picker {
+    left: 0; right: 0; width: auto; animation: none; border-right: 0;
+    bottom: calc(var(--tab-h) + 96px + env(safe-area-inset-bottom, 0px));
+  }
+  .player, .app.queue-open .player {
+    left: 8px; right: 8px;
+    bottom: calc(var(--tab-h) + 8px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Tab 栏严格按线框图 wire2：底部浮起的浅灰胶囊底条（左右留 16px、高 54、圆角 27），
+     选中项是深蓝实心胶囊（白色图标 + 文字，2 字宽 104、4 字宽 124），其余 3 个只显示灰色图标、平分剩余宽度（12-03 用户要求） */
+  .tabbar {
+    display: flex; position: fixed; z-index: 18; left: 16px; right: 16px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    height: 54px; padding: 4px; gap: 0; align-items: center;
+    background: var(--chip-bg); border-radius: 27px;
+  }
+  .tab-item {
+    flex: 1 1 0; min-width: 0; height: 46px; padding: 0;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    border-radius: 23px; font-size: 14px; color: var(--text2); white-space: nowrap;
+  }
+  .tab-item > span { display: none; }
+  .tab-item .ico {
+    width: 22px; height: 22px; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .tab-item.active { flex: 0 0 104px; color: #fff; font-weight: 600; }
+  /* 选中胶囊（12-03 动效）：4 个 Tab 共用一块深蓝底，由 views.js 定位到选中项下面；切换时滑过去、途中拉长、高度略缩。
+     各项本身不带底色，放在胶囊上面一层 */
+  .tab-item { position: relative; z-index: 1; transition: color .2s ease; }
+  .tab-pill {
+    position: absolute; z-index: 0; top: 4px; left: 4px; width: 104px; height: 46px;
+    border-radius: 23px; background: var(--accent-deep); pointer-events: none;
+  }
+  /* 窄屏资料库收起：不再向左滑出，改为短暂淡出（Tab 切换的「旧页淡出」） */
+  .picker.closing { animation: tab-fade-out .14s ease-in forwards; }
+  /* 资料库分类首页（12-03，照 wire2 ③）：5 行分类（蓝色图标 + 名称 + ›，带分隔线）+「最近添加」封面横排 */
+  .lib-back:not([hidden]) {
+    display: inline-flex; align-items: center; gap: 2px; flex: none; height: 44px; margin-left: -10px; padding: 0 4px;
+    font-size: 26px; line-height: 1; color: var(--accent);
+  }
+  .lib-back span { font-size: 15px; font-weight: 400; }
+  .lib-back:not([hidden]) ~ .pick-cat { padding-left: 4px; border-left: 1px solid var(--line); }   /* 「‹ 资料库 | 专辑」：分类名留着，竖线隔开 */
+  .lib-home { padding: 4px 16px 20px; }
+  .lib-rows { display: flex; flex-direction: column; }
+  .lib-row {
+    display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 2px;
+    border-bottom: 1px solid var(--line); font-size: 16px; color: var(--text); text-align: left;
+  }
+  .lib-row .ico {
+    width: 22px; height: 22px; flex: none; color: var(--accent);
+    fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .lib-row span { flex: 1; min-width: 0; }
+  .lib-row i { font-style: normal; font-size: 22px; color: var(--text3); }
+  .lib-row:active { background: var(--hover); }
+  .lib-sec { display: block; margin: 22px 0 10px; padding: 0; font-size: 17px; font-weight: 700; color: var(--text); text-align: left; }
+  .lib-sec i { font-style: normal; font-weight: 400; margin-left: 6px; color: var(--text3); }   /* 点标题进完整的最近添加 */
+  .lib-recent {
+    display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 12px) / 2); gap: 12px;
+    overflow-x: auto; scroll-snap-type: x mandatory; touch-action: pan-x pan-y; scrollbar-width: none;
+  }
+  .lib-recent::-webkit-scrollbar { display: none; }
+  .lib-recent .card { scroll-snap-align: start; }
+  .lib-recent .empty { grid-column: 1 / -1; }
+  .tab-item.active[data-tab=fav] { flex-basis: 124px; }
+  .tab-item.active > span { display: inline; }
+  .tab-item.active .ico { stroke-width: 2; }
+  /* 资料库图标用用户给的 SVG（Desktop/Libra_svg.svg，12-03）：各段线宽写在 path 属性上，比从 .ico 继承的线宽优先，不用另写规则 */
+  .tab-blank {
+    display: block; position: fixed; z-index: 15; top: 0; left: 0; right: 0;
+    bottom: calc(var(--tab-h) + 96px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg); padding-top: env(safe-area-inset-top, 0px);
+  }
+  .tab-blank[hidden] { display: none; }
+  /* 齿轮挪到顶栏左上角（views.js 在窄屏时把 #btn-set 移进 .topbar） */
+  .topbar #btn-set { order: -1; flex: none; margin-right: 6px; }
+  /* 当前播放标题栏（12-03 用户定）：左上齿轮 | 中间设备名 ⌄（点开下拉选设备）| 右上「存为列表」（只留图标）+ 清空。
+     「当前播放设备」字样和「N 首」放不下，先不显示 */
+  #main > .topbar > .view-title, .cur-count, .cur-adding { display: none !important; }
+  .topbar { justify-content: space-between; }
+  .cur-dev-btn {
+    display: inline-flex; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-width: calc(100% - 200px); align-items: center; gap: 4px; height: 36px; padding: 0 8px;
+    border-radius: 18px; font-size: 17px; font-weight: 600; color: var(--text);
+  }
+  /* AirPlay 图标从播放条移到这里、放在设备名左边（12-03 用户要求）；播放条上的 AirPlay 键窄屏隐藏（弹窗节点仍在原处，不能藏整个 .dev-wrap） */
+  .cur-dev-btn .cdb-air { flex: none; color: var(--accent); margin-right: 2px; }
+  .player #btn-devices { display: none; }
+  .cur-dev-btn .cdb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cur-dev-btn .cdb-chev { flex: none; color: var(--text2); transition: transform .2s; }
+  .cur-dev-btn.on .cdb-chev { transform: rotate(180deg); }
+  .cur-dev-btn:active { background: var(--hover); }
+  /* 「存为列表」只留图标、不要灰底（12-03 用户要求）：和清空键同样是 44px 触控区、20px 图标、灰色线条；
+     两键间距 4px（顶栏 gap 10 − 6），两个图标之间留约 28px 空白 */
+  #main .topbar #btn-save {
+    margin-left: auto; margin-right: -6px; width: 44px; height: 44px; padding: 0; justify-content: center;
+    border-radius: 22px; font-size: 0; gap: 0; background: none; color: var(--text2);
+  }
+  #main .topbar #btn-save:hover { background: none; }
+  #main .topbar #btn-save:active { background: var(--hover); }
+  #main .topbar #btn-save svg { width: 20px; height: 20px; }
+  .app.picker-open #main .topbar #btn-save { display: inline-flex; }   /* 窄屏不会和「N 首」重叠，打开资料库时也不隐藏 */
+  /* 三点菜单（12-03）：「存为列表」和垃圾桶在窄屏隐藏（节点保留，菜单项触发它们），右上角只留三点键 */
+  #main .topbar #btn-save, #main .topbar #btn-clear { display: none !important; }
+  #main .topbar #btn-more {
+    display: inline-flex; margin-left: auto; margin-right: -6px;
+    width: 44px; height: 44px; border-radius: 22px; background: none; color: var(--text2);
+  }
+  #main .topbar #btn-more.on, #main .topbar #btn-more:active { background: var(--hover); color: var(--text); }
+  .more-pop { width: 232px; }
+  .set-item:disabled { opacity: .4; cursor: default; }
+  .set-item:disabled:active { background: none; }
+  /* 设备下拉：窄屏改从标题栏中间往下弹出（宽屏仍从播放条 AirPlay 往上弹） */
+  .devices.from-top {
+    position: fixed; z-index: 40; top: calc(52px + env(safe-area-inset-top, 0px)); bottom: auto;
+    left: 50%; right: auto; transform: translateX(-50%); width: min(320px, calc(100vw - 24px));
+  }
+  .devices.from-top::after { display: none; }
+  /* 当前播放列表简化（12-03 用户要求）：只留 封面 | 曲名 + 下一行专辑名 | 时长；表头、序号、艺人、专辑列不显示 */
+  .cur-table thead, .cur-table .num, .cur-table .q-art, .cur-table .q-albc { display: none; }
+  .cur-table td { height: 56px; }
+  .cur-table td.q-ttl { line-height: 1.3; }
+  .cur-table .q-alb { display: block; font-size: 12px; font-weight: 400; color: var(--text2); overflow: hidden; text-overflow: ellipsis; }
+  .cur-table tr.past .q-alb { color: var(--text3); }
+  .tracks.cur-table .cv { width: 58px; padding: 0 6px 0 12px; }   /* 12 + 40 封面 + 6 = 58，否则封面右边被裁成直角 */
+  .tracks.cur-table td.cv img, .tracks.cur-table td.cv .ph { width: 40px; height: 40px; border-radius: 6px; }   /* 要压过后面 .tracks td.cv img 的 32px */
+  .cur-table .dur { width: 56px; padding-right: 16px; }
+  /* 正在播放那首：封面上盖一层半透明暗底 + 白色播放 / 暂停 / 停止标记（序号列隐藏后标记移到这里，12-03 用户要求） */
+  .cur-table .cv-box { display: block; position: relative; width: 40px; height: 40px; }
+  .cur-table .cv-mark {
+    display: flex; position: absolute; inset: 0;
+    align-items: center; justify-content: center; border-radius: 6px;
+    background: rgba(0, 0, 0, .45); color: #fff; pointer-events: none;
+  }
+  .cur-table .cv-mark .qmark { width: 14px; height: 14px; fill: currentColor; }
+  .tracks.cur-table td.cv .cv-box .ph, .tracks.cur-table td.cv .cv-box .ph.fmt { color: transparent; }   /* 没封面时的「MP3」等格式字被标记压住会显得乱，正在播放那首藏掉 */
+  /* 播放条外框：胶囊改为圆角矩形（与线框图迷你条一致，圆角 16） */
+  .player { border-radius: 16px; }
+  /* 播放条（12-03）：去掉「上一首」，腾出位置给封面 + 曲名（上）+ 专辑（下，小字）；第二行只显示专辑 */
+  .player #btn-prev, .player #btn-repeat { display: none; }   /* 12-03 再去掉「循环」，给专辑腾宽度 */
+  .player .lcd-sub .ls-art { display: none; }
+  /* 播放条顺序（12-03）：曲目信息最左（占满剩余宽度）→ 随机 / 播放 / 下一首；喇叭键去掉，音量放进顶上设备下拉 */
+  .player .lcd { order: -1; }
+  .player .vol-wrap, .player #btn-queue { display: none; }
+  /* 工具组里只剩隐藏的 AirPlay 键和设备下拉（下拉是 fixed 定位，不能 display:none）：宽度归零并抵掉前面的 12px 间距，下一首贴右 */
+  .player .tools { width: 0; margin-left: -12px; }
+  /* 设备下拉底部的音量（app.js openDevices 把 #vol-pop 搬进来）：去掉浮窗外框，用一条分隔线接在设备列表下面 */
+  .devices .vol-pop.in-dev {
+    position: static; width: auto; margin: 4px 0 0; padding: 6px 8px 2px 0;
+    border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; background: none;
+  }
+  .devices .vol-pop.in-dev::after { display: none; }
+  .devices .vol-pop.in-dev.group { max-height: 40vh; }
+  /* 播放页（12-03 第 3 步）：点播放条封面 / 曲名，从底部升到顶（顶上留一窄条露出缩小后的底层页面）。
+     位置、底层缩放、变暗、封面放大都由 app.js 按进度 p（0 收起 ~ 1 展开）逐帧写入，拖动时 1:1 跟手 */
+  .ps-dim { display: block; position: fixed; inset: 0; z-index: 29; background: #000; opacity: 0; }
+  .ps-dim[hidden], .ps-sheet[hidden] { display: none; }
+  .ps-sheet {
+    display: flex; flex-direction: column; align-items: center;
+    position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    padding: 0 28px calc(24px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg); border-radius: 14px 14px 0 0; box-shadow: var(--shadow);
+    touch-action: none; will-change: transform;
+  }
+  .app.ps-under { transform-origin: 50% 0; overflow: hidden; }
+  .ps-grab { flex: none; width: 100%; height: 30px; display: flex; align-items: center; justify-content: center; }
+  .ps-grab span { width: 38px; height: 5px; border-radius: 3px; background: var(--track); }
+  .ps-art {
+    flex: none; position: relative; width: min(100%, 44vh); aspect-ratio: 1; margin-top: 18px;
+    border-radius: 12px; overflow: hidden; background: var(--row); transform-origin: 0 0;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+  }
+  .ps-art img { width: 100%; height: 100%; object-fit: cover; }
+  .ps-art img[hidden] { display: none; }
+  .ps-art.cd-mark, .ps-art.fmt-mark { display: flex; align-items: center; justify-content: center; color: var(--text2); font-weight: 800; }
+  .ps-art.cd-mark::after { content: "CD"; font-size: 64px; }
+  .ps-art.fmt-mark::after { content: attr(data-fmt); font-size: 40px; }
+  /* 曲名 + 进度 + 按键一组，在封面下面的剩余高度里上下居中（上下 margin auto） */
+  .ps-meta { flex: none; width: 100%; margin-top: auto; display: flex; align-items: center; gap: 12px; }
+  .ps-lines { flex: 1; min-width: 0; }
+  .ps-title { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ps-sub { margin-top: 2px; font-size: 16px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ps-fav { width: 40px; height: 40px; }
+  .ps-fav svg { width: 26px; height: 26px; }
+  .ps-fav[hidden] { display: none; }
+  .ps-time { flex: none; width: 100%; margin-top: 22px; }
+  .ps-bar { position: relative; height: 22px; display: flex; align-items: center; }
+  .ps-bar::before { content: ""; position: absolute; left: 0; right: 0; height: 5px; border-radius: 3px; background: var(--track); }
+  .ps-fill { position: relative; height: 5px; border-radius: 3px; background: var(--text2); width: 0; }
+  .ps-bar.drag .ps-fill { background: var(--text); }
+  .ps-nums { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; }
+  .ps-ctl { flex: none; width: 100%; margin-top: 18px; margin-bottom: auto; display: flex; align-items: center; justify-content: space-between; }
+  .ps-ctl .icon-btn { width: 52px; height: 52px; border-radius: 26px; color: var(--text); }
+  .ps-ctl .icon-btn svg { width: 30px; height: 30px; }
+  .ps-ctl .ps-play { width: 76px; height: 76px; border-radius: 38px; }
+  .ps-ctl .ps-play svg { width: 46px; height: 46px; }
+  .ps-ctl .ps-shuffle svg, .ps-ctl .ps-repeat svg { width: 24px; height: 24px; }
+  .ps-ctl .ps-shuffle:not(.on), .ps-ctl .ps-repeat:not(.on) { color: var(--text3); }
+  .ps-ctl .ps-shuffle.on, .ps-ctl .ps-repeat.on { color: var(--accent); }
+  .ps-play .ic-pause, .ps-play.playing .ic-play { display: none; }
+  .ps-play.playing .ic-pause { display: block; }
+  .ps-ctl .badge-one::after { font-size: 9px; }
+  .toast { z-index: 60; }   /* 播放页打开时提示也要看得见 */
+  /* 「我的喜爱」三段切换（12-03 第 4 步）：灰底圆角条，选中段上压一块白色滑块；换段时滑块滑过去（与 Tab 胶囊同一曲线）。
+     --n 段数（没装 CD 插件时 2），--i 选中第几段，由 views.js 写入 */
+  .picker.fav-mode .fav-seg {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: relative; flex: none;
+    margin: 8px 16px 4px; height: 34px; padding: 3px; border-radius: 10px; background: var(--chip-bg);
+  }
+  .fav-seg button { position: relative; z-index: 1; min-width: 0; border-radius: 7px; font-size: 13px; color: var(--text); white-space: nowrap; }
+  .fav-seg button[aria-selected="true"] { font-weight: 600; }
+  .fav-seg.no-cd button[data-seg="cd"] { display: none; }
+  .fav-seg.nodrv button[data-seg="cd"] { color: var(--text3); }   /* 装了插件但没接光驱：灰字，点开仍显示原来的提示页 */
+  .seg-thumb {
+    position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 3px;
+    width: calc((100% - 6px) / var(--n, 3)); transform: translateX(calc(100% * var(--i, 1)));
+    border-radius: 7px; background: var(--seg-thumb); box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04);
+    transition: transform .32s cubic-bezier(.32, .72, 0, 1);
+  }
+  .fav-seg.still .seg-thumb { transition: none; }
+  /* 12-03 用户要求：资料库首页标题「资料库」居中（分类页「‹ 资料库 | 专辑」仍靠左） */
+  .picker-head { position: relative; }
+  .picker.at-libhome .picker-head > .pick-cat { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+  /* 喜爱 Tab 右上角删除键：右边与下面分段条、列表的右边对齐（距屏幕右边 16px = 头部内边距 6 + 本身 10） */
+  .picker.fav-mode .picker-head > .fav-tools { margin-right: 10px; }
+  /* 搜索 Tab（12-03 第 6 步③）：顶部只留一条加长搜索框，左右各留 16px；「搜索」二字和关闭键不显示 */
+  #picker.is-search .picker-head { display: flex; padding: 0 16px; }   /* 用 id 压过后面宽屏的 grid 规则 */
+  .picker.is-search .picker-head > .pick-cat, .picker.is-search .picker-head > .pick-count { display: none; }
+  #picker.is-search .filter { flex: 1 1 auto; width: auto; height: 36px; border-radius: 18px; padding-left: 36px;
+    background: var(--row) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.4 15.4L20.5 20.5'/%3E%3C/svg%3E") no-repeat 11px 50% / 17px 17px; }
+  .picker.is-search .content > .section-h:first-child { margin-top: 8px; }
+  /* 播放条底边只放一条细进度条（不要时间、频谱）：贴在圆角内侧，左右让开圆角；不接收点按（点播放条照常打开播放页） */
+  #player .lcd-time {
+    display: block; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px;
+    min-width: 0; flex: none; pointer-events: none;
+  }
+  #player .lcd-time > span, #player .lcd-time .vu, #player .lcd-time .vu-na { display: none; }
+  #player .lcd-time > .bar { display: block; visibility: visible; height: 3px; }
+  #player .bar::after { top: 0; height: 3px; border-radius: 1.5px; }
+  #player .bar-fill { height: 3px; border-radius: 1.5px; background: var(--accent); }
+}
+
 /* 专辑目录：曲目表下面若还有子目录（如 CD1、Scans），隔开一点 */
 .album-extra { margin-top: 16px; }
 
@@ -754,9 +1015,13 @@ body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: cente
 /* 「存为播放列表」：灰色胶囊键（图标 + 「存为列表」，同「＋ 加入」的灰底），12-02 起代替原来的纯图标键 */
 .topbar #btn-save { flex: none; height: 30px; padding: 0 12px 0 10px; font-size: 13px; }
 .topbar #btn-save:disabled { opacity: .35; }
+/* 12-02 选曲窗口打开时「当前播放」栏变窄，居中的「N 首」会压到「存为列表」上：窗口开着就隐藏这个键，关上窗口后恢复（iPad 上用户要求） */
+.app.picker-open .topbar #btn-save { display: none; }
 
 /* 选曲窗口右上角的查找框：「搜索」页居中加长；艺人、专辑、歌曲在右上角（只查本分类，11-25）；其他分类不显示 */
 .picker:not(.is-search):not(.has-find) .filter { display: none; }
+/* 手机窄屏资料库（12-03）：顶部「‹ 资料库」只在窄屏分类顶层出现；宽屏不显示 */
+.lib-back { display: none; }
 .picker.has-find .filter { flex: 0 1 200px; min-width: 96px; }
 .picker.has-find .pick-cat { flex: none; }   /* 窄窗口时标题「艺人」不缩成「艺…」，让查找框变短 */
 
@@ -768,6 +1033,8 @@ body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: cente
   position: absolute; z-index: 1; top: env(safe-area-inset-top, 0px); left: 0; right: 56px;
   height: 52px; padding: 0 4px 0 6px;
 }
+/* 推入 / 推出动画期间（views.js libAnim）：.picker-cols 有 transform，标题行以它为基准，向上补回头部高度 52px，免得压在列表第一行上 */
+.picker.head-up.lib-moving .detail-head { top: calc(env(safe-area-inset-top, 0px) - 52px); }
 /* 进入某个播放列表（11-24）：同上移到窗口顶部，一行只有「‹ 列表名　删除 播放 加入　✕」。
    不显示曲目数；「删除」（选择时是「全选」「取消」「删除（N）」）由 views.js go() 挪进标题行，靠右排在「播放」前面，
    两组键相距 10px（行 gap 4px + 6px），「加入」到关闭键也是 10px */
@@ -803,6 +1070,19 @@ body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: cente
 /* 曲序格：序号隐去，圆标放在序号的位置 */
 #picker .tracks tr.queued td.num { color: transparent; }
 #picker .tracks tr.queued td.num::before, #picker .tracks tr.queued td.num::after { left: 8px; top: calc(50% - 7px); }
+/* 我的喜爱（12-03）：已在当前播放里的单曲 / 整张专辑，行首封面右下角同样的圆标。封面是 <img> 不能挂伪元素，挂在行上；
+   选择删除时行首多出勾选圈、封面右移，圆标先藏起来 */
+.list.alb-list li.queued { position: relative; }
+.list.alb-list:not(.selecting) li.queued::before, .list.alb-list:not(.selecting) li.queued::after {
+  content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; left: 36px; top: calc(50% + 8px);
+}
+.list.alb-list li.kid.queued::before, .list.alb-list li.kid.queued::after { left: 51px; top: calc(50% + 4px); }   /* 展开的单曲：32px 封面（左内边距 31px） */
+.list.alb-list:not(.selecting) li.queued::before { border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--bg); }
+.list.alb-list:not(.selecting) li.queued::after {
+  background: var(--knob);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7.3l2 2 4-4.3' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7.3l2 2 4-4.3' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+}
 /* 存为播放列表弹窗：放在偏上的位置，iPad 横屏弹出键盘时不被挡住 */
 :root { --warn: #c45c00; }
 :root[data-theme="dark"] { --warn: #ff9f0a; }
@@ -1083,7 +1363,6 @@ body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: cente
 .set-pop {
   position: fixed; z-index: 35; width: 272px; max-width: calc(100vw - 16px); padding: 6px;
   background: var(--bar-solid); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
-  animation: upd-in .16s ease;
 }
 .set-pop[hidden] { display: none; }
 .set-item {
@@ -1171,3 +1450,32 @@ body.q-adding #cur-list .empty .e-add { display: inline-flex; align-items: cente
   padding: 4px 10px 4px 46px; font-size: 11px; line-height: 16px; color: var(--text3);
   user-select: none; -webkit-user-select: none;
 }
+/* 弹出菜单展开（12-03 第 6 步①）：app.js popIn 加 .pop-in，--pop-o 是触发按钮所在的角，--pop-i 是菜单项序号。
+   面板 380ms（宽屏约 2/3：260ms）从按钮角缩放展开；菜单项在 120ms 后依次淡入，间隔 25ms。
+   减弱动态效果：只淡入 150ms */
+.pop-in { --pop-d: 260ms; transform-origin: var(--pop-o, 50% 0); animation: pop-in var(--pop-d) cubic-bezier(.32, .72, 0, 1) both; }
+.pop-in > *, .pop-in > .device-list > li { animation: pop-item 200ms ease-out calc(80ms + var(--pop-i, 0) * 25ms) both; }
+.pop-in > .device-list { animation: none; }
+.pop-in > .device-list > li:nth-child(2) { --pop-i: 1; } .pop-in > .device-list > li:nth-child(3) { --pop-i: 2; }
+.pop-in > .device-list > li:nth-child(4) { --pop-i: 3; } .pop-in > .device-list > li:nth-child(5) { --pop-i: 4; }
+.pop-in > .device-list > li:nth-child(n+6) { --pop-i: 5; }
+.pop-in > .device-list ~ * { --pop-i: 6 !important; }
+@keyframes pop-in { from { opacity: 0; scale: .3; } 30% { opacity: 1; } to { opacity: 1; scale: 1; } }
+@keyframes pop-item { from { opacity: 0; translate: 0 -4px; } }
+@media (max-width: 500px) {
+  .pop-in { --pop-d: 380ms; }
+  .pop-in > *, .pop-in > .device-list > li { animation-delay: calc(120ms + var(--pop-i, 0) * 25ms); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-in { animation: pop-fade .15s ease-out both; }
+  .pop-in > *, .pop-in > .device-list > li { animation: none; }
+}
+@keyframes pop-fade { from { opacity: 0; } }
+/* 列表重排（12-03 第 6 步②）：位移由 app.js flipPlay 内联写 translate；这里只管新出现的行。
+   当前播放新加的行淡入；喜爱展开的单曲在下面的行基本让开后（约 45%）依次淡入，间隔 25ms */
+.cur-table tbody tr.q-in > td { animation: q-row-in 260ms ease-out both; }
+@keyframes q-row-in { from { opacity: 0; } }
+.alb-kids.kids-in li.kid { animation: kid-in 220ms ease-out calc(120ms + var(--ki, 0) * 25ms) both; }
+@keyframes kid-in { from { opacity: 0; translate: 0 -6px; } }
+@media (max-width: 500px) { .alb-kids.kids-in li.kid { animation-delay: calc(180ms + var(--ki, 0) * 25ms); } }
+@media (prefers-reduced-motion: reduce) { .cur-table tbody tr.q-in > td, .alb-kids.kids-in li.kid { animation: none; } }

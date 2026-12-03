@@ -82,6 +82,8 @@ function render() {
   const playing = st.mode === "play";
   const clr = playing ? "清除其他曲目（保留正在播放）" : "清除当前播放";
   if ($("btn-clear").title !== clr) { $("btn-clear").title = clr; $("btn-clear").setAttribute("aria-label", clr); }
+  $("more-clear-sub").textContent = playing ? "保留正在播放的这首" : "";   // 三点菜单（窄屏）：正在播放时只清其他曲目
+  $("more-clear-sub").hidden = !playing;
 
   $("player").classList.toggle("off", !on);
   $("btn-play").classList.toggle("playing", playing);   // 只切换显示哪个 SVG 图形，不写字符
@@ -108,11 +110,15 @@ function render() {
     $("cur-dev-name").textContent = devName;
     $("cur-dev").title = devName ? "当前播放设备：" + devName + "（换设备请用播放条右侧的 AirPlay）" : "";
     $("cur-dev").hidden = $("cur-sep").hidden = !devName;
+    $("cur-dev-btn-name").textContent = devName || "选择设备";   // 手机窄屏：标题栏中间的设备名
   }
 
   if (cur) {
     $("lcd-title").textContent = cur.title || "未知曲目";
-    $("lcd-sub").textContent = [cur.artist, cur.album].filter(Boolean).join(" — ");
+    /* 第二行「艺人 — 专辑」分两段放：手机窄屏只显示专辑（.ls-art 由 style.css 隐藏） */
+    const sub = $("lcd-sub"); sub.textContent = "";
+    if (cur.artist) { const e = document.createElement("span"); e.className = "ls-art"; e.textContent = cur.artist + (cur.album ? " — " : ""); sub.append(e); }
+    if (cur.album) { const e = document.createElement("span"); e.className = "ls-alb"; e.textContent = cur.album; sub.append(e); }
     const cid = coverOf(cur);
     const src = cid ? LMS.cover(cid, 100) : cdArt(cur);
     const img = $("lcd-cover");
@@ -132,6 +138,7 @@ function render() {
   renderTime();
   if (typeof Rhythm !== "undefined") Rhythm.setTrack(cur && !cur.qhidden ? cur.id : null);   // 补出来的「已不在」曲目没有曲库 id
   renderNowPlaying(cur);
+  psSync();   // 窄屏播放页开着时跟着刷新
   renderQueue(loop, curIdx);
   if (typeof Views !== "undefined") Views.markRows(cur);
 }
@@ -147,6 +154,7 @@ function renderTime() {
   $("t-cur").textContent = fmtTime(t);
   $("t-left").textContent = dur ? "-" + fmtTime(dur - t) : "";
   $("bar-fill").style.width = dur ? (t / dur) * 100 + "%" : "0";
+  psTime();
 }
 
 /* 音量面板：滑块位置、数值、静音键。--p 是已填充（蓝色）部分的长度，按圆钮中心算（圆钮 22px） */
@@ -296,6 +304,7 @@ function paintFav() {
   b.classList.toggle("on", Fav.on);
   const t = Fav.on ? "移出喜爱" : "加入喜爱";
   if (b.title !== t) { b.title = t; b.setAttribute("aria-label", t); }
+  psSync();
 }
 async function checkFav(force) {
   const cur = S.cur;
@@ -671,11 +680,15 @@ function renderQueue(loop, curIdx) {
   $("cur-count").textContent = loop.length ? loop.length + " 首" : "";
   $("btn-save").disabled = !loop.length;   // 空队列不能保存
   $("btn-clear").disabled = !loop.length;  // 空队列不能清除：灰色不可点
+  $("more-save").disabled = $("more-clear").disabled = !loop.length;   // 三点菜单里的两项同样灰掉
   document.body.classList.toggle("q-empty", !loop.length);   // 空列表加入中：转圈放列表中间，标题行不重复显示
   if (!loop.length) {
-    box.innerHTML = `<div class="empty"><span class="e-msg"><svg class="e-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M24 46V14l28-6v32"/><circle cx="17" cy="46" r="7"/><circle cx="45" cy="40" r="7"/><path d="M24 22l28-6"/></svg><span class="e-t1">当前播放列表为空。</span><span class="e-t2">从左侧资料库里的分类中选择曲目点击加入。</span></span><span class="e-add"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>正在加入…</span></div>`;
+    box.innerHTML = `<div class="empty"><span class="e-msg"><svg class="e-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M24 46V14l28-6v32"/><circle cx="17" cy="46" r="7"/><circle cx="45" cy="40" r="7"/><path d="M24 22l28-6"/></svg><span class="e-t1">当前播放列表为空。</span><span class="e-t2">从资料库里选择您想听的曲目，点击加入。</span></span><span class="e-add"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>正在加入…</span></div>`;
     return;
   }
+  // 列表重排动画：重画前记下各行位置（按曲目认行），重画后从旧位置滑到新位置；新加的行淡入
+  const old = new Map(flipSnap([...box.querySelectorAll("tbody tr[data-k]")]).map(([tr, top]) => [tr.dataset.k, top]));
+  const seen = {};
   box.innerHTML = `<table class="tracks cur-table"><thead><tr>
       <th class="num">#</th><th class="cv"></th><th>标题</th><th>艺人</th><th>专辑</th><th class="dur">时长</th>
     </tr></thead><tbody>${loop.map((t) => {
@@ -685,13 +698,20 @@ function renderQueue(loop, curIdx) {
     const cd = isCd(t);   // CD 曲目：封面位置换成醒目的「CD」标记
     const g = QF.gone.get(t.url);
     const note = g ? `<span class="q-note">${g.twin ? `已换成 ${esc(Views.extOf(g.twin))}` : "文件已不在"}</span>` : "";
-    return `<tr class="${cls}${cd ? " is-cd" : ""}${g ? " q-gone" : ""}" data-idx="${i}">
+    const k0 = String(t.id ?? t.url), k = k0 + ":" + (seen[k0] = (seen[k0] || 0) + 1);   // 同一首出现多次时按第几次区分
+    return `<tr class="${cls}${cd ? " is-cd" : ""}${g ? " q-gone" : ""}" data-idx="${i}" data-k="${esc(k)}">
       <td class="num">${i === curIdx ? QMARK[mode] : i + 1}</td>
-      <td class="cv">${cd ? `<span class="ph cd-tag" aria-label="CD 曲目">CD</span>` : cid ? `<img src="${LMS.cover(cid, 100)}" alt="" loading="lazy">` : (() => { const f = fmtOfTrack(t); return `<span class="ph${f ? " fmt" : ""}">${esc(f)}</span>`; })()}</td>
-      <td>${note ? `<div class="q-cell"><span class="q-tt">${esc(t.title)}</span>${note}</div>` : esc(t.title)}</td><td>${esc(t.artist || "")}</td><td>${esc(t.album || "")}</td>
+      <td class="cv">${i === curIdx ? `<span class="cv-box">` : ""}${cd ? `<span class="ph cd-tag" aria-label="CD 曲目">CD</span>` : cid ? `<img src="${LMS.cover(cid, 100)}" alt="" loading="lazy">` : (() => { const f = fmtOfTrack(t); return `<span class="ph${f ? " fmt" : ""}">${esc(f)}</span>`; })()}${i === curIdx ? `<span class="cv-mark">${QMARK[mode]}</span></span>` : ""}</td>
+      <td class="q-ttl">${note ? `<div class="q-cell"><span class="q-tt">${esc(t.title)}</span>${note}</div>` : esc(t.title)}<span class="q-alb">${esc(t.album || "")}</span></td><td class="q-art">${esc(t.artist || "")}</td><td class="q-albc">${esc(t.album || "")}</td>
       <td class="dur">${t.duration ? fmtTime(t.duration) : ""}</td>
     </tr>`;
   }).join("")}</tbody></table>`;
+  if (old.size) {
+    const rows = [...box.querySelectorAll("tbody tr[data-k]")];
+    flipPlay(rows.filter((tr) => old.has(tr.dataset.k)).map((tr) => [tr, old.get(tr.dataset.k)]));
+    const fresh = rows.filter((tr) => !old.has(tr.dataset.k));
+    if (fresh.length && fresh.length <= 30 && !flipOff()) fresh.forEach((tr) => tr.classList.add("q-in"));
+  }
 }
 
 /* 轮询：同一时间只发一个 status 请求（正在等回复时又被叫到，就等这次回来后立刻再查一次）。
@@ -797,11 +817,14 @@ function bindReorder() {
     const tr = drag.tr;
     let dy = lastY + box.scrollTop - drag.baseY;
     let next = tr.nextElementSibling, prev = tr.previousElementSibling;
+    // 被越过的行滑到让出来的位置（FLIP），不再瞬间跳过去
     while (next && dy > next.offsetHeight / 2) {
-      next.after(tr); drag.baseY += next.offsetHeight; dy -= next.offsetHeight; next = tr.nextElementSibling;
+      const s = flipSnap([next]); next.after(tr); flipPlay(s);
+      drag.baseY += next.offsetHeight; dy -= next.offsetHeight; next = tr.nextElementSibling;
     }
     while (prev && dy < -prev.offsetHeight / 2) {
-      prev.before(tr); drag.baseY -= prev.offsetHeight; dy += prev.offsetHeight; prev = tr.previousElementSibling;
+      const s = flipSnap([prev]); prev.before(tr); flipPlay(s);
+      drag.baseY -= prev.offsetHeight; dy += prev.offsetHeight; prev = tr.previousElementSibling;
     }
     tr.style.transform = `translateY(${dy}px)`;
   }
@@ -819,8 +842,10 @@ function bindReorder() {
     cancelAnimationFrame(raf);
     const { tr, from } = drag;
     const to = rows().indexOf(tr);
+    const s = flipSnap([tr]);   // 松手：从手指处落回空位
     tr.classList.remove("lifted");
     tr.style.transform = "";
+    flipPlay(s);
     box.classList.remove("reordering");
     drag = null;
     S.dragging = false;
@@ -940,6 +965,15 @@ function bindTheme() {
     apply._t = setTimeout(() => root.classList.remove("theme-anim"), 350);
     sync();
   };
+  /* 手机窄屏（12-03 用户定）：没有开关，深浅色只跟随 iPhone 系统设置；本机记下的手动设置不用 */
+  const narrow = matchMedia("(max-width: 500px)");
+  const fit = () => {
+    let o = null;
+    try { o = (localStorage.getItem(KEY) || "").split("@"); } catch (_) { /* 忽略 */ }
+    const sys = sysTheme(), t = !narrow.matches && o && o[1] === sys && (o[0] === "dark" || o[0] === "light") ? o[0] : sys;
+    if (root.dataset.theme !== t) apply(t);
+  };
+  if (narrow.addEventListener) narrow.addEventListener("change", fit); else narrow.addListener(fit);
   btn.onclick = () => {
     const t = root.dataset.theme === "dark" ? "light" : "dark", sys = sysTheme();
     try {
@@ -1191,15 +1225,37 @@ function bindPlayer() {
 
   // 播放条上的 AirPlay 弹窗：把正在播放的内容转到另一台设备（切换喇叭）
   const devBox = $("devices");
-  const closeDevices = () => { devBox.hidden = true; $("btn-devices").classList.remove("on"); };
-
+  const closeDevices = () => { devBox.hidden = true; devBox.classList.remove("from-top"); volHome(); $("btn-devices").classList.remove("on"); $("cur-dev-btn").classList.remove("on"); };
+  // top：手机窄屏从标题栏中间的设备名打开，弹窗改从顶部往下出（同一个列表、同样的点选逻辑）
+  const openDevices = (top) => {
+    closeVol(); closeSet(); closeMore();
+    devBox.classList.toggle("from-top", !!top);
+    devBox.hidden = false;
+    $(top ? "cur-dev-btn" : "btn-devices").classList.add("on");
+    fillDevices($("device-list"));
+    /* 手机窄屏没有喇叭键（12-03）：音量面板整块搬进设备下拉的底部，收起时搬回播放条 */
+    if (top) {
+      const vb = $("vol-pop");
+      devBox.append(vb); vb.classList.add("in-dev"); vb.hidden = false;
+      if (Grp.ids.length > 1) refreshGroup();
+    }
+    popIn(devBox, $(top ? "cur-dev-btn" : "btn-devices"));
+  };
+  const volHome = () => {
+    const vb = $("vol-pop");
+    if (!vb.classList.contains("in-dev")) return;
+    vb.classList.remove("in-dev"); vb.hidden = true; S.volDrag = false;
+    document.querySelector(".player .vol-wrap").append(vb);
+  };
   $("btn-devices").onclick = (e) => {
     e.stopPropagation();
     if (!devBox.hidden) return closeDevices();
-    closeVol(); closeSet();
-    devBox.hidden = false;
-    $("btn-devices").classList.add("on");
-    fillDevices($("device-list"));
+    openDevices(false);
+  };
+  $("cur-dev-btn").onclick = (e) => {
+    e.stopPropagation();
+    if (!devBox.hidden) return closeDevices();
+    openDevices(true);
   };
   $("device-list").onclick = (e) => {
     const li = pickedDevice(e); if (!li) return;
@@ -1227,9 +1283,9 @@ function bindPlayer() {
   }
   window.refreshDevices = () => { if (!devBox.hidden) fillDevices($("device-list"), true); };
   document.addEventListener("click", (e) => {
-    if (!devBox.hidden && !e.target.closest(".dev-wrap")) closeDevices();
+    if (!devBox.hidden && !e.target.closest(".dev-wrap") && !e.target.closest("#cur-dev-btn")) closeDevices();
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDevices(); closeVol(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDevices(); closeVol(); closeMore(); } });
 
   /* 播放条上的音量面板：点喇叭键打开（与 AirPlay 弹窗互斥）。能调音量的设备拖滑块调；固定输出的设备滑块灰掉、不能拖 */
   const volBox = $("vol-pop"), volRange = $("vol-range");
@@ -1240,20 +1296,44 @@ function bindPlayer() {
     closeDevices(); closeSet();
     volBox.hidden = false;
     $("btn-mute").classList.add("on");
+    popIn(volBox, $("btn-mute"));
     if (Grp.ids.length > 1) refreshGroup();   // 合并播放：打开时马上查一次各台音量
   };
   $("vol-mute").onclick = toggleMute;
   document.addEventListener("click", (e) => {
-    if (!volBox.hidden && !e.target.closest(".vol-wrap")) closeVol();
+    if (!volBox.hidden && !volBox.classList.contains("in-dev") && !e.target.closest(".vol-wrap")) closeVol();
   });
   /* 小窗口（AirPlay、音量、齿轮菜单）开着时，按在小窗口外面：这一下只用来关小窗口，
      不播放、不加歌、不开始拖动或滑动删除（和选曲窗口开着时点当前播放一样）。
      小窗口自己、打开它们的按键（点了是切换）、确认弹窗不算外面 */
-  const POPS = ".dev-wrap, .vol-wrap, #set-pop, #btn-set, #ask-dlg";
-  const popOpen = () => !devBox.hidden || !volBox.hidden || !$("set-pop").hidden;
+  /* 三点菜单（手机窄屏顶栏右上，12-03）：保存播放列表 / 清除播放列表。
+     菜单项直接点原来的「存为列表」和垃圾桶键（窄屏隐藏但节点还在），存列表弹窗、清除确认、正在播放只清其他曲目等逻辑都不变 */
+  const moreBox = $("more-pop"), moreBtn = $("btn-more");
+  const closeMore = () => { moreBox.hidden = true; moreBtn.classList.remove("on"); moreBtn.setAttribute("aria-expanded", "false"); };
+  S.closeMore = closeMore;   // 齿轮菜单、Tab 切换时也收起
+  S.closeDevices = closeDevices; S.closeVol = closeVol;   // 播放页打开时收起这些弹窗
+  moreBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (!moreBox.hidden) return closeMore();
+    closeDevices(); closeVol(); closeSet();
+    moreBox.hidden = false;
+    const r = moreBtn.getBoundingClientRect();
+    moreBox.style.top = (r.bottom + 6) + "px"; moreBox.style.bottom = "auto";
+    moreBox.style.left = Math.max(8, Math.min(r.right - moreBox.offsetWidth, innerWidth - moreBox.offsetWidth - 8)) + "px";
+    moreBtn.classList.add("on"); moreBtn.setAttribute("aria-expanded", "true");
+    popIn(moreBox, moreBtn);
+  };
+  moreBox.onclick = (e) => {
+    const it = e.target.closest("[data-v]");
+    if (!it || it.disabled) return;
+    closeMore();
+    $(it.dataset.v === "save" ? "btn-save" : "btn-clear").click();
+  };
+  const POPS = ".dev-wrap, .vol-wrap, #set-pop, #btn-set, #ask-dlg, #more-pop, #btn-more";
+  const popOpen = () => !devBox.hidden || !volBox.hidden || !$("set-pop").hidden || !moreBox.hidden;
   document.addEventListener("pointerdown", (e) => {
     if (!popOpen() || e.target.closest(POPS)) return;
-    closeDevices(); closeVol(); closeSet();
+    closeDevices(); closeVol(); closeSet(); closeMore();
     S.popClosedAt = Date.now();
     e.stopPropagation();
   }, true);
@@ -1554,10 +1634,59 @@ function fixOpts(on) {
   $("set-more").setAttribute("aria-expanded", String(!!on));
   if (!on) $("set-fix").checked = false;
 }
+/* 弹出菜单展开动画（12-03 第 6 步①，规范见 dt-work/notes/mobile-animation.md「Pop-up menu」）：
+   面板从触发按钮所在的角缩放展开，菜单项在面板基本展开后依次淡入、间隔 25ms。
+   只用 opacity 和独立的 scale 属性（不碰 transform，窄屏设备下拉靠 transform 居中）；收起照旧立即消失。
+   动画跑完摘掉 .pop-in，免得列表刷新（如设备列表）时再动一遍 */
+function popIn(pop, btn) {
+  if (!pop || !btn || pop.hidden) return;
+  const p = pop.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  const ox = Math.max(0, Math.min(p.width, b.left + b.width / 2 - p.left));
+  // 纵向用百分比：设备列表打开后才异步填满、面板会长高，原点要跟着贴在靠按钮那条边上
+  const oy = b.top + b.height / 2 < p.top + p.height / 2 ? "0%" : "100%";
+  pop.style.setProperty("--pop-o", `${Math.round(ox)}px ${oy}`);
+  // 设备列表的行是异步重画的，序号由 CSS nth-child 给；这里只排直接子项（列表算一个，排在第 0 位）
+  const items = [...pop.children].filter((el) => el.offsetParent !== null);
+  items.forEach((el, i) => el.style.setProperty("--pop-i", i));
+  pop.classList.remove("pop-in"); void pop.offsetWidth; pop.classList.add("pop-in");
+  clearTimeout(pop._popT);
+  pop._popT = setTimeout(() => pop.classList.remove("pop-in"), 700 + items.length * 25);
+}
+/* 列表重排动画（12-03 第 6 步②，FLIP）：先记下各行原来的屏幕位置（flipSnap），改完 DOM 后（flipPlay）
+   让每行从旧位置用 translate 补间回新位置。表格行把 translate 加在各单元格上（tr 上的变形旧 Safari 不认）。
+   只动屏幕里看得见的行；减弱动态效果时不动。窄屏 400ms、宽屏约 2/3（270ms） */
+const flipMs = () => matchMedia("(max-width: 500px)").matches ? 400 : 270;
+const flipOff = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const flipBox = (el) => (el.tagName === "TR" && [...el.children].find((c) => c.getClientRects().length)) || el;   // 表格行量第一个看得见的格子（位移在格子上；窄屏序号列是隐藏的）
+const flipSnap = (els) => els.map((el) => [el, flipBox(el).getBoundingClientRect().top]);   // 看得见的位置（含进行中的位移）
+let flipSeq = 0;
+function flipPlay(pairs) {
+  if (flipOff() || !pairs.length) return;
+  const H = innerHeight, mv = [];
+  const cellsOf = (el) => (el.tagName === "TR" ? [...el.children] : [el]);
+  for (const [el] of pairs) if (el.isConnected) for (const c of cellsOf(el)) { c.style.transition = "none"; c.style.translate = ""; }   // 上一段没走完的先清掉，再量新位置
+  for (const [el, top] of pairs) {
+    if (!el.isConnected) continue;
+    const r = flipBox(el).getBoundingClientRect(), dy = top - r.top;
+    if (Math.abs(dy) < 1 || !r.height) continue;
+    if ((top > H && r.top > H) || (top + r.height < 0 && r.bottom < 0)) continue;   // 前后都在屏幕外
+    mv.push([cellsOf(el), dy]);
+  }
+  if (!mv.length) return;
+  const id = ++flipSeq, ms = flipMs();
+  for (const [cs, dy] of mv) for (const c of cs) { c._flip = id; c.style.transition = "none"; c.style.translate = `0 ${dy}px`; }
+  void document.body.offsetWidth;
+  for (const [cs] of mv) for (const c of cs) { c.style.transition = `translate ${ms}ms cubic-bezier(.32, .72, 0, 1)`; c.style.translate = ""; }
+  setTimeout(() => { for (const [cs] of mv) for (const c of cs) if (c._flip === id) { c.style.transition = ""; delete c._flip; } }, ms + 60);
+}
 function placeSet() {
   const r = $("btn-set").getBoundingClientRect(), pop = $("set-pop");
   pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
-  pop.style.bottom = Math.max(8, innerHeight - r.top + 6) + "px";
+  // 手机窄屏（12-03 第 5 步）：齿轮在左上角，菜单往下弹；宽屏齿轮在侧栏底部，照旧往上弹
+  const down = r.top < innerHeight / 2;
+  pop.classList.toggle("drop", down);
+  if (down) { pop.style.bottom = "auto"; pop.style.top = (r.bottom + 6) + "px"; }
+  else { pop.style.top = "auto"; pop.style.bottom = Math.max(8, innerHeight - r.top + 6) + "px"; }
 }
 
 /* 重新扫描曲库：发 rescan（增量扫描，不清空曲库），每 2 秒查一次 rescanprogress 画进度圆。
@@ -1699,9 +1828,11 @@ function bindSettings() {
   const pop = $("set-pop"), btn = $("btn-set");
   btn.onclick = () => {
     if (!pop.hidden) return closeSet();
+    if (S.closeMore) S.closeMore();
     pop.hidden = false;
     btn.classList.add("on"); btn.setAttribute("aria-expanded", "true");
     placeSet();
+    popIn(pop, btn);
   };
   $("set-scan").onclick = startScan;
   $("set-more").onclick = () => fixOpts($("set-fix-row").hidden);
@@ -1732,8 +1863,203 @@ function bindSettings() {
   scanTick();
 }
 
+/* ---------- 手机窄屏播放页（12-03 第 3 步） ----------
+   点播放条的封面或曲名：播放页从底部升到顶，迷你封面放大成大封面，底层页面缩到 0.94、变暗 30%；
+   按住把手或大封面往下拖 1:1 跟手，松手按距离 / 速度决定收起还是弹回；点把手收起。动画中途可以打断，从当前位置续走。
+   播放页上的按键都转去点播放条原来的按键，进度、喜爱沿用原有逻辑，不另发命令。 */
+const PS = { p: 0, open: false, raf: 0, from: null, to: null };
+const psNarrow = matchMedia("(max-width: 500px)");
+const psStill = matchMedia("(prefers-reduced-motion: reduce)");
+/* cubic-bezier(.32,.72,0,1)：和 Tab 胶囊同一条曲线，用二分法由 x 求 y */
+function psEase(x) {
+  const bz = (a, b, t) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+  let lo = 0, hi = 1, t = x;
+  for (let i = 0; i < 18; i++) { t = (lo + hi) / 2; if (bz(.32, 0, t) < x) lo = t; else hi = t; }
+  return bz(.72, 1, t);
+}
+function psSync() {
+  if ($("ps-sheet").hidden) return;
+  const cur = S.cur;
+  $("ps-title").textContent = $("lcd-title").textContent || "未在播放";
+  $("ps-sub").textContent = cur ? [cur.artist, cur.album].filter(Boolean).join(" — ") : "";
+  const art = $("ps-art"), img = $("ps-cover");
+  const cid = cur && coverOf(cur);
+  const src = cur ? (cid ? LMS.cover(cid, 600) : cdArt(cur)) : "";
+  if (img.dataset.src !== src) { img.dataset.src = src; if (src) img.src = src; }
+  img.hidden = !src;
+  art.classList.toggle("cd-mark", !!cur && isCd(cur) && !src);
+  const fm = cur && !src ? fmtOfTrack(cur) : "";
+  art.classList.toggle("fmt-mark", !!fm);
+  art.dataset.fmt = fm || "";
+  const lf = $("lcd-fav"), pf = $("ps-fav");
+  pf.hidden = lf.hidden; pf.disabled = lf.disabled;
+  pf.classList.toggle("on", lf.classList.contains("on"));
+  pf.setAttribute("aria-label", lf.getAttribute("aria-label") || "加入喜爱");
+  for (const b of $("ps-ctl").children) {
+    const o = $(b.dataset.src);
+    for (const c of ["on", "badge-one", "playing"]) b.classList.toggle(c, o.classList.contains(c));
+    b.disabled = o.disabled;
+    b.setAttribute("aria-label", o.getAttribute("aria-label") || "");
+  }
+  psTime();
+}
+function psTime() {
+  if ($("ps-sheet").hidden || $("ps-bar").classList.contains("drag")) return;
+  $("ps-cur").textContent = $("t-cur").textContent;
+  $("ps-left").textContent = $("t-left").textContent;
+  $("ps-fill").style.width = $("bar-fill").style.width || "0";
+}
+/* 按进度 p（0 收起 ~ 1 展开）摆放：播放页位移、底层缩放变暗、封面从迷你封面位置放大、文字和按键后半程淡入 */
+function psApply(p) {
+  PS.p = p;
+  const sh = $("ps-sheet"), app = $("app"), H = innerHeight;
+  const y = (1 - p) * H;
+  sh.style.transform = `translateY(${y}px)`;
+  $("ps-dim").style.opacity = 0.3 * p;
+  app.style.transform = `scale(${1 - 0.06 * p})`;
+  app.style.borderRadius = 12 * p + "px";
+  const f = Math.max(0, Math.min(1, (p - 0.5) / 0.4));
+  for (const e of sh.querySelectorAll(".ps-fade")) e.style.opacity = f;
+  const art = $("ps-art"), m = PS.mini, fin = PS.fin;
+  if (m && fin) {
+    /* 目标位置 = 迷你封面与大封面最终位置之间按 p 插值；减去播放页自身的位移得到封面要补的平移 */
+    const L = m.left + (fin.left - m.left) * p, T = m.top + (fin.top - m.top) * p;
+    const s = (m.width + (fin.width - m.width) * p) / fin.width;
+    art.style.transform = `translate(${L - fin.left}px, ${T - (fin.top + y)}px) scale(${s})`;
+    art.style.borderRadius = 6 / s + (12 - 6) * p + "px";
+  }
+}
+function psMeasure() {
+  const sh = $("ps-sheet"), art = $("ps-art");
+  const keep = [sh.style.transform, art.style.transform];
+  sh.style.transform = art.style.transform = "none";
+  PS.fin = art.getBoundingClientRect();
+  sh.style.transform = keep[0]; art.style.transform = keep[1];
+  const mc = document.querySelector(".player .lcd-cover").getBoundingClientRect();
+  PS.mini = mc.width ? mc : null;
+}
+function psStop() { cancelAnimationFrame(PS.raf); PS.raf = 0; }
+function psDone() {
+  psStop();
+  const sh = $("ps-sheet"), app = $("app");
+  if (PS.open) { psApply(1); return; }
+  sh.hidden = $("ps-dim").hidden = true;
+  sh.style.transform = sh.style.opacity = app.style.transform = app.style.borderRadius = "";
+  app.classList.remove("ps-under");
+  document.querySelector(".player .lcd-cover").style.visibility = "";
+}
+/* 从当前 p 走到目标：全程 500ms，按剩余距离缩短（至少 200ms），中途再调用即从当前位置续走 */
+function psAnimate(to) {
+  psStop();
+  if (psStill.matches) {   // 减弱动态效果：直接到位，只做 150ms 淡入淡出
+    const sh = $("ps-sheet");
+    psApply(1); PS.p = to;
+    const a = sh.animate([{ opacity: to ? 0 : 1 }, { opacity: to ? 1 : 0 }], { duration: 150, easing: "ease", fill: "forwards" });
+    a.onfinish = () => { a.cancel(); psDone(); };
+    return;
+  }
+  const p0 = PS.p, d = Math.max(200, 500 * Math.abs(to - p0)), t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / d);
+    psApply(p0 + (to - p0) * psEase(k));
+    if (k < 1) PS.raf = requestAnimationFrame(step); else psDone();
+  };
+  PS.raf = requestAnimationFrame(step);
+}
+function psOpen() {
+  if (!psNarrow.matches || PS.open) return;
+  PS.open = true;
+  for (const f of [S.closeMore, S.closeDevices, S.closeVol]) if (f) f();
+  if (typeof closeSet === "function") closeSet();
+  const sh = $("ps-sheet");
+  const fresh = sh.hidden;
+  sh.hidden = $("ps-dim").hidden = false;
+  $("app").classList.add("ps-under");
+  psSync();
+  if (fresh) { psMeasure(); psApply(0); }
+  document.querySelector(".player .lcd-cover").style.visibility = "hidden";
+  psAnimate(1);
+}
+function psClose() {
+  if ($("ps-sheet").hidden) return;
+  PS.open = false;
+  psAnimate(0);
+}
+S.psOpen = psOpen; S.psClose = psClose;
+function bindSheet() {
+  /* 5 个控制键：从播放条原按键复制图形，点击时转去点原按键 */
+  const ctl = $("ps-ctl");
+  for (const n of ["shuffle", "prev", "play", "next", "repeat"]) {
+    const o = $("btn-" + n), b = document.createElement("button");
+    b.className = "icon-btn ps-" + n; b.dataset.src = o.id; b.innerHTML = o.innerHTML;
+    b.onclick = () => { o.click(); setTimeout(psSync, 0); };
+    ctl.append(b);
+  }
+  $("ps-fav").onclick = () => $("lcd-fav").click();
+  document.querySelector(".player .lcd").addEventListener("click", (e) => {
+    if (psNarrow.matches && e.target.closest(".lcd-cover, .lcd-lines")) psOpen();
+  });
+  $("ps-dim").addEventListener("click", psClose);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && PS.open) psClose(); });
+  psNarrow.addEventListener("change", () => { if (!psNarrow.matches && !$("ps-sheet").hidden) { PS.open = false; psDone(); } });
+  addEventListener("resize", () => { if (!$("ps-sheet").hidden && !PS.raf) { psMeasure(); psApply(PS.p); } });
+
+  /* 往下拖收起：把手或大封面上按住，1:1 跟手；松手时拖过 25% 屏高或速度够快（>0.5px/ms）就收起，否则弹回 */
+  const drag = (e) => {
+    if (!PS.open && !PS.raf) return;
+    const el = e.currentTarget, y0 = e.clientY, p0 = PS.p, H = innerHeight;
+    let moved = false, last = [{ y: y0, t: e.timeStamp }];
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* 指针已失效时照样跟手 */ }
+    el.onpointermove = (ev) => {
+      const dy = ev.clientY - y0;
+      if (!moved && Math.abs(dy) < 6) return;
+      if (!moved) { moved = true; psStop(); }
+      psApply(Math.max(0, Math.min(1, p0 - dy / H)));
+      last.push({ y: ev.clientY, t: ev.timeStamp }); if (last.length > 5) last.shift();
+    };
+    el.onpointerup = el.onpointercancel = (ev) => {
+      el.onpointermove = el.onpointerup = el.onpointercancel = null;
+      if (!moved) { if (el.id === "ps-grab" && ev.type === "pointerup") psClose(); return; }
+      const a = last[0], b = last[last.length - 1];
+      const v = b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0;
+      const shut = v > 0.5 || (v > -0.3 && (1 - PS.p) > 0.25);
+      PS.open = !shut;
+      psAnimate(shut ? 0 : 1);
+    };
+  };
+  $("ps-grab").addEventListener("pointerdown", drag);
+  $("ps-art").addEventListener("pointerdown", drag);
+
+  /* 进度条：左右拖动跳转，松手才发命令（停着的设备只改记住的位置），与播放条进度条同一规则 */
+  const bar = $("ps-bar");
+  bar.addEventListener("pointerdown", (e) => {
+    const dur = Number(S.st?.duration || 0);
+    if (!dur || !Number(S.st?.can_seek)) return;
+    const ratio = (ev) => { const r = bar.getBoundingClientRect(); return Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)); };
+    const show = (ev) => {
+      const t = ratio(ev) * dur;
+      $("ps-fill").style.width = ratio(ev) * 100 + "%";
+      $("ps-cur").textContent = fmtTime(t); $("ps-left").textContent = "-" + fmtTime(dur - t);
+    };
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add("drag"); S.seeking = true; show(e);
+    bar.onpointermove = show;
+    bar.onpointerup = bar.onpointercancel = (ev) => {
+      bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
+      bar.classList.remove("drag"); S.seeking = false;
+      if (ev.type !== "pointerup") { renderTime(); return; }
+      const t = ratio(ev) * dur;
+      S.st.time = t; S.polledAt = Date.now();
+      const r = S.st._resume;
+      if (r) { r.t = Math.round(t * 10) / 10; Resume.set(LMS.playerId, r); renderTime(); return; }
+      act(() => LMS.seek(t));
+      renderTime();
+    };
+  });
+}
+
 async function start() {
-  if (!start.bound) { bindPlayer(); bindUpdate(); bindSettings(); bindHoverGlow(); start.bound = true; }   // 连接失败重试时不重复绑定事件
+  if (!start.bound) { bindPlayer(); bindUpdate(); bindSettings(); bindHoverGlow(); bindSheet(); start.bound = true; }   // 连接失败重试时不重复绑定事件
   try {
     await LMS.findPlayer();
   } catch (e) {
@@ -1757,6 +2083,7 @@ async function start() {
   // CD播放器入口：LMS 装了 CDplayer 插件才显示（只读查询，查不到就一直不显示）
   LMS.cdHas().then((has) => {
     $("nav-cd").hidden = !has;
+    if (S.segCd) S.segCd(has);   // 手机「我的喜爱」三段切换：没装插件只剩两段
     if (!has) return;
     // 没接 CD 机时侧栏图标变灰。上次记着「接着光驱」就先不查（有盘时查一次会让光驱读盘），点开 CD 页时自然会更新
     Views.onDrive((d) => $("nav-cd").classList.toggle("nodrv", d === false));

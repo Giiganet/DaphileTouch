@@ -12,7 +12,8 @@
    手动拨过开关时记成「主题@当时的系统主题」，系统主题变了这次手动选择就作废，重新跟随系统 */
 (function () { var sys = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", o = null;
   try { localStorage.removeItem("daphile.theme"); o = (localStorage.getItem("daphile.themeOverride") || "").split("@"); } catch (e) {}
-  document.documentElement.dataset.theme = o && o[1] === sys && (o[0] === "dark" || o[0] === "light") ? o[0] : sys; })();
+  var phone = matchMedia("(max-width: 500px)").matches;   /* 手机窄屏：只跟随系统（12-03） */
+  document.documentElement.dataset.theme = !phone && o && o[1] === sys && (o[0] === "dark" || o[0] === "light") ? o[0] : sys; })();
 /* 页面高度跟着屏幕走：iPad 旋转后 Safari 有时不重算 100% 高度，横屏回来仍按竖屏的高度排版。
    这里在旋转、窗口变化时量可见高度写入 --app-h，并把旋转中被带偏的页面滚动复位 */
 (function () { var de = document.documentElement, t = 0;
@@ -21,7 +22,7 @@
   function later() { fit(); clearTimeout(t); t = setTimeout(fit, 350); }   // 旋转动画结束后再量一次，取最终尺寸
   fit(); addEventListener("resize", later); addEventListener("orientationchange", later); addEventListener("pageshow", later);
   if (window.visualViewport) visualViewport.addEventListener("resize", later); })();</script>
-<link rel="stylesheet" href="style.css?v=0.7.1">
+<link rel="stylesheet" href="style.css?v=0.7.2">
 </head>
 <body>
 <div class="app" id="app">
@@ -67,6 +68,8 @@
   <main class="main" id="main">
     <header class="topbar">
       <h1 class="view-title"><span class="cur-label">当前播放设备</span><span class="cur-sep" id="cur-sep" hidden>·</span><span class="cur-dev" id="cur-dev" hidden><span class="cur-dev-name" id="cur-dev-name"></span></span></h1>
+      <!-- 手机窄屏（≤500px）：标题栏中间显示 AirPlay 图标 + 播放设备名，点它下拉选择播放设备（打开播放条同一个设备弹窗）；宽屏隐藏 -->
+      <button class="cur-dev-btn" id="cur-dev-btn" aria-haspopup="listbox" aria-label="选择播放设备"><svg class="cdb-air" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 16a8.5 8.5 0 1 1 12 0"/><path d="M8.5 13.5a5 5 0 1 1 7 0"/><circle cx="12" cy="10" r="1.7"/><path d="M12 13.4l4.6 7.6H7.4z" fill="currentColor" stroke="none"/></svg><span class="cdb-name" id="cur-dev-btn-name">选择设备</span><svg class="cdb-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5"/></svg></button>
       <span class="cur-adding" id="cur-adding" hidden><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>正在加入…</span>
       <span class="count cur-count" id="cur-count"></span>
       <!-- 更新：当前播放里有曲目的文件被删除或换了格式时才出现（见 app.js checkQueue） -->
@@ -83,6 +86,10 @@
           <path d="M6 7l1 13h10l1-13"/><path d="M10 11v5.5"/><path d="M14 11v5.5"/>
         </svg>
       </button>
+      <!-- 手机窄屏（12-03）：「存为列表」和垃圾桶收进右上角的三点菜单；宽屏不显示 -->
+      <button class="icon-btn more-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多" title="更多">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg>
+      </button>
     </header>
     <section class="content" id="cur-list"></section>
   </main>
@@ -91,6 +98,7 @@
   <aside class="picker" id="picker" hidden>
       <div class="picker-resize" id="picker-resize" role="separator" aria-orientation="vertical" aria-label="拖动调节宽度，双击恢复默认" title="拖动调节宽度，双击恢复默认"></div>
     <header class="picker-head">
+      <button class="lib-back" id="lib-back" hidden aria-label="返回资料库">‹<span>资料库</span></button>
       <h2 class="pick-cat" id="pick-cat"></h2>
       <span class="pick-count" id="pick-count"></span>
       <!-- CD 页专用：重新读取、弹出。它们管的是光驱，不是这张专辑，所以放在窗口右上角 -->
@@ -100,6 +108,14 @@
       <input class="filter" id="filter" type="search" placeholder="查找" autocomplete="off">
       <button class="icon-btn" id="btn-pick-close" aria-label="关闭">✕</button>
     </header>
+    <!-- 手机窄屏「我的喜爱」Tab 的三段切换（12-03 第 4 步）：喜爱列表 / 播放列表 / CD播放器。
+         没装 CDplayer 插件时只有前两段；装了但没接光驱时 CD 段变灰仍可点。宽屏和资料库 Tab 不显示 -->
+    <div class="fav-seg no-cd" id="fav-seg" role="tablist" aria-label="我的喜爱分类">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button data-seg="favorites" role="tab" aria-selected="false">喜爱列表</button>
+      <button data-seg="playlists" role="tab" aria-selected="false">播放列表</button>
+      <button data-seg="cd" role="tab" aria-selected="false">CD播放器</button>
+    </div>
     <div class="picker-cols">
       <!-- 左栏：分类下的条目（艺人、播放列表） -->
       <section class="pick-list" id="pick-list"></section>
@@ -131,6 +147,17 @@
       </div>
     </div>
   </aside>
+
+  <!-- 手机窄屏（≤500px）底部 4 个 Tab：主页 / 我的喜爱 / 资料库 / 搜索，同一级别；宽屏不显示（12-02 第 2 步骨架） -->
+  <nav class="tabbar" id="tabbar" role="tablist" aria-label="主导航">
+    <span class="tab-pill" id="tab-pill" aria-hidden="true"></span>
+    <button class="tab-item active" data-tab="home" role="tab" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 8.7 10.8 4.5Q12 3.6 13.2 4.5L20.2 8.7v9.4a2.1 2.1 0 0 1-2.1 2.1H5.9a2.1 2.1 0 0 1-2.1-2.1z"/><path d="M9.5 16.6h5"/></svg><span>主页</span></button>
+    <button class="tab-item" data-tab="fav" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C6.9 16.4 3.6 13.4 3.6 9.5 3.6 7 5.5 5.1 8 5.1c1.6 0 3.1.8 4 2.1.9-1.3 2.4-2.1 4-2.1 2.5 0 4.4 1.9 4.4 4.4 0 3.9-3.3 6.9-8.4 10.7z"/></svg><span>我的喜爱</span></button>
+    <button class="tab-item" data-tab="lib" role="tab" aria-selected="false"><svg class="ico ico-lib" viewBox="0 0 4267 4267" aria-hidden="true"><path d="M1466.667,559.325l1333.333,0c193.333,0 350,130.556 350,291.667l0,125l-2033.333,0l0,-125c0,-161.111 156.667,-291.667 350,-291.667Z" stroke-width="230.11"/><path d="M1235.421,975.992l1795.824,0c219.326,0 397.436,132.675 397.436,296.053l0,120.614l-2590.697,0l0,-120.614c0,-163.377 178.11,-296.053 397.436,-296.053Z" stroke-width="194.68"/><path d="M666.667,1661.362c0,-136.01 96.667,-245.574 216.667,-245.574l2500,0c120,0 216.667,109.564 216.667,245.574l-213.333,1537.673c-31.667,232.351 -207.333,404.253 -415,404.253l-1676.667,0c-207.667,0 -383.333,-171.902 -415,-404.253l-213.333,-1537.673Z" stroke-width="267.2"/><path d="M1766.667,3034.235l733.333,0" stroke-width="250"/></svg><span>资料库</span></button>
+    <button class="tab-item" data-tab="search" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L20.5 20.5"/></svg><span>搜索</span></button>
+  </nav>
+  <!-- 手机端搜索页：先做空白页，不做搜索记忆 -->
+  <section class="tab-blank" id="tab-search" hidden></section>
 
   <!-- 底部悬浮播放条 -->
   <footer class="player" id="player">
@@ -295,6 +322,17 @@
 </div>
 
 <!-- 设置菜单（点侧栏左下的齿轮）：放在边栏外面，免得被边栏的滚动区域裁掉、被播放条盖住 -->
+<!-- 三点菜单（手机窄屏顶栏右上）：保存播放列表 / 清除播放列表，分别触发原来的「存为列表」和垃圾桶键 -->
+<div class="set-pop more-pop" id="more-pop" role="menu" hidden>
+  <button class="set-item" id="more-save" role="menuitem" data-v="save">
+    <span class="set-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6h12M3.5 11h12M3.5 16h7"/><path d="M18 13.5v7M14.5 17h7"/></svg></span>
+    <span class="set-txt"><span class="set-title">保存播放列表</span></span>
+  </button>
+  <button class="set-item danger" id="more-clear" role="menuitem" data-v="clear">
+    <span class="set-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg></span>
+    <span class="set-txt"><span class="set-title">清除播放列表</span><span class="set-sub" id="more-clear-sub" hidden></span></span>
+  </button>
+</div>
 <div class="set-pop" id="set-pop" role="menu" hidden>
   <!-- 「重新扫描曲库」一行：右边的三个点展开附属选项「修复曲库」（按钮不能套按钮，所以两个按钮并排放在一个容器里） -->
   <div class="set-scan-row">
@@ -325,7 +363,7 @@
   </button>
   <!-- 版本号：菜单最下面一行浅灰小字（tools/build.py 按 id="app-ver" 改版本号） -->
   <div class="set-sep" role="separator"></div>
-  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.1</span></div>
+  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.2</span></div>
 </div>
 
 <!-- 关机后盖住整页：提示按主机电源键开机，开机后自动刷新 -->
@@ -346,10 +384,29 @@
   </div>
 </div>
 
+<!-- 手机窄屏播放页（12-03 第 3 步）：点播放条的封面或曲名，从底部升起；按住把手或封面往下拖收起。
+     宽屏不显示。下面 5 个控制键由 app.js 从播放条原按键复制图形、点击时转去点原按键 -->
+<div class="ps-dim" id="ps-dim" hidden></div>
+<section class="ps-sheet" id="ps-sheet" role="dialog" aria-modal="true" aria-label="正在播放" hidden>
+  <button class="ps-grab" id="ps-grab" aria-label="收起播放页"><span></span></button>
+  <div class="ps-art" id="ps-art"><img id="ps-cover" alt="" hidden></div>
+  <div class="ps-meta ps-fade">
+    <div class="ps-lines" id="ps-lines">
+      <div class="ps-title" id="ps-title"></div>
+      <div class="ps-sub" id="ps-sub"></div>
+    </div>
+    <button class="fav-btn ps-fav" id="ps-fav" aria-label="加入喜爱" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C6.9 16.4 3.6 13.4 3.6 9.5 3.6 7 5.5 5.1 8 5.1c1.6 0 3.1.8 4 2.1.9-1.3 2.4-2.1 4-2.1 2.5 0 4.4 1.9 4.4 4.4 0 3.9-3.3 6.9-8.4 10.7z"/></svg></button>
+  </div>
+  <div class="ps-time ps-fade">
+    <div class="ps-bar" id="ps-bar"><div class="ps-fill" id="ps-fill"></div></div>
+    <div class="ps-nums"><span id="ps-cur">0:00</span><span id="ps-left">-0:00</span></div>
+  </div>
+  <div class="ps-ctl ps-fade" id="ps-ctl"></div>
+</section>
 <div class="toast" id="toast" hidden></div>
-<script src="api.js?v=0.7.1"></script>
-<script src="views.js?v=0.7.1"></script>
-<script src="rhythm.js?v=0.7.1"></script>
-<script src="app.js?v=0.7.1"></script>
+<script src="api.js?v=0.7.2"></script>
+<script src="views.js?v=0.7.2"></script>
+<script src="rhythm.js?v=0.7.2"></script>
+<script src="app.js?v=0.7.2"></script>
 </body>
 </html>

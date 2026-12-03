@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.2] - 2026-12-03
+
+### Added
+- **Phone layout** (`style.css` `@media (max-width: 500px)`, `index.html` `#tabbar`, `#tab-pill`, `#ps-sheet`, `#fav-seg`, `#more-pop`, `#lib-back`): four bottom tabs (home / fav / lib / search) under a floating player bar; `views.js` `setTab()` moves a shared pill between tabs (stretch on the way, FLIP icons, 440 ms, interruptible). The iPad layout is untouched.
+- **Player sheet** (`app.js` `psOpen` / `psClose` / `bindSheet`): tapping the bar's cover or title expands to a full player page driven frame by frame (cover interpolates from mini to large, `.app` scales to 0.94 behind a dim); drag down 1:1, release past 25 % or > 0.5 px/ms to close.
+- **Narrow top bar**: device name button with AirPlay icon (`#cur-dev-btn`) opens the device list from the top with the volume panel moved into it; `#btn-more` ⋯ menu for save / clear; gear drops below itself (`placeSet`, `.set-pop.drop`).
+- **My Favorites segments** (`segPaint`, `segOpen`): 喜爱列表 / 播放列表 / CD播放器 with a sliding thumb; CD segment hidden without the CDplayer plugin, grey without a drive.
+- **Library home** (`libHome`, `libPush`, `libAnim`, `bindEdgeBack`, `libSave` / `libEnter`): category rows plus ten recent albums; push / pop slide (380 ms), edge swipe back, position remembered per tab.
+- **Search tab**: reuses `#picker` with `.is-search` and a full-width field; term, level and scroll are remembered; tapping the tab again returns to results, then focuses the field.
+- **Pop-up animation** (`popIn`, `.pop-in`, `--pop-o`): menus scale from the trigger's corner with staggered items; `pop-fade` only under Reduce Motion.
+- **List reflow** (`flipSnap` / `flipPlay` / `flipBox`): queue delete / insert / drag reorder and favorite album folds animate with FLIP; queue rows carry `data-k`; new rows fade in (`.q-in`).
+
+### Changed
+- Narrow theme follows the system only (`daphile.themeOverride` ignored at ≤ 500 px).
+- Empty-queue hint second line: “从资料库里选择您想听的曲目，点击加入。”
+- Favorite id lookup uses `LMS.findTracks()` (`titles search:` … `tags:u`, read-only, 6 in parallel) instead of `musicfolder`.
+
+### Fixed
+- **Queued badge missing in My Favorites**: rows now carry `data-qid` from the recovered id; `markRows` marks tracks and whole-album rows.
+- **Narrow headers overlapping** (My Favorites, Library): a stray `"` inside the search icon `url("data:…")` ended the string early and the browser dropped the following narrow rules.
+- **Folder title over the first row while sliding in**: during `libAnim` the transformed `.picker-cols` became the containing block of the absolute `.detail-head`; `.lib-moving` offsets it by the header height.
+
 ## [0.7.1] - 2026-12-02
 
 ### Added

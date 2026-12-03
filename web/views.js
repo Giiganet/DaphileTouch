@@ -39,7 +39,7 @@ const Views = (() => {
   const findTerm = () => FIND.has(rootView) ? document.getElementById("filter").value.trim() : "";
   const noHit = (t) => t ? `没有找到“${t}”` : "没有内容";
   const CAT = { albums: "专辑", recent: "最近添加", artists: "艺人", songs: "歌曲",
-    folders: "文件夹", playlists: "播放列表", favorites: "我的喜爱", search: "搜索", cd: "CD播放器" };
+    folders: "文件夹", playlists: "播放列表", favorites: "我的喜爱", search: "搜索", cd: "CD播放器", libhome: "资料库" };
   let listPager = null;      // 左栏的分页加载器
   let pickedAt = -1;         // 最近一次在左栏点选条目的时刻（performance.now）
   const cols = () => document.querySelector(".picker-cols");
@@ -55,7 +55,7 @@ const Views = (() => {
     // 艺人、专辑、歌曲：右上角有查找框，只在本分类里查（11-25 用户要求）
     const fb = document.getElementById("filter");
     document.getElementById("picker").classList.toggle("has-find", FIND.has(rootView));
-    fb.placeholder = FIND.has(rootView) ? "查找" + CAT[rootView] : "查找";
+    fb.placeholder = FIND.has(rootView) ? "查找" + CAT[rootView] : rootView === "search" && isNarrow() ? "艺人、专辑、歌曲" : "查找";   // 窄屏搜索 Tab 才用新占位字，iPad 宽屏照旧「查找」
     if (listPager) { listPager.stop(); listPager = null; }
     pickList().innerHTML = "";
     pickList().scrollTop = 0;
@@ -121,7 +121,7 @@ const Views = (() => {
         <div class="t1">${esc(a.album)}</div><div class="t2">${esc(a.artist || "")}</div>
       </button>`).join(""), grid,
       (n) => (title ? setTitle(title, n, "张") : setCount(n)), content(), (box) => fmts.watch(box), title ? "没有内容" : noHit(findTerm()));
-    pager = { stop: () => { pg.stop(); fmts.stop(); } };
+    pager = { stop: () => { pg.stop(); fmts.stop(); }, fill: pg.fill };   // fill：资料库回到原位时先加载够再滚
     grid.onclick = (e) => { const c = e.target.closest("[data-album]"); if (c) open("album", c.dataset.album); };
   }
 
@@ -280,7 +280,7 @@ const Views = (() => {
       await add();
       toast(`已加入：${title || "1 首"}`);
       flashRow(row);
-      if (row.dataset.id) row.classList.add("queued");   // 不等下一次刷新，立即打上圆标
+      if (row.dataset.id || row.dataset.qid) row.classList.add("queued");   // 不等下一次刷新，立即打上圆标
     })).finally(() => { delete row.dataset.busy; });
   }
   /* 选曲窗口里的点击：心形加入喜爱；单曲行加入当前播放；other 处理其余点击（进入目录、目录和整张的「＋」） */
@@ -556,6 +556,7 @@ const Views = (() => {
     pop.style.top = Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 8) + "px";
     pop.style.left = Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)) + "px";
     btn.setAttribute("aria-expanded", "true"); btn.classList.add("on");
+    if (typeof popIn === "function") popIn(pop, btn);   // 展开动画（app.js）
     const me = current;
     return new Promise((done) => {
       const close = (v) => {
@@ -974,6 +975,16 @@ const Views = (() => {
      曲目属于哪张专辑要知道曲库里的曲目 id——喜爱项本身不带专辑信息，从封面地址 music/<曲目id>/cover 取，
      再问一次 LMS（titles track_id:…，只读）。不在曲库里（占位图）的喜爱查不到专辑，仍旧按单曲行放在最后。
      封面编号过期（曲库重扫后同一文件换了编号）的，再按文件地址到所在文件夹找回现在的编号。 */
+  /* 检索词：先用喜爱的名字（多为曲名），再用文件名去掉编号和扩展名、按「 - 」拆开的最后一段（多为曲名），最后整个文件名；
+     标点换成空格（全文检索按词匹配），太短的不用，最多 3 个 */
+  const favTerms = (name, path) => {
+    const clean = (t) => String(t || "").replace(/[\\/()[\]{}&+,;:!?"'`~|<>*#%=._-]+/g, " ").replace(/\s+/g, " ").trim();
+    const base = stem(path.slice(path.lastIndexOf("/") + 1)).replace(/^\s*\d+[\s.\-_]*/, "");
+    const segs = base.split(" - ");
+    const out = [];
+    for (const t of [name, segs[segs.length - 1], segs.length > 1 ? segs[1] : "", base].map(clean)) if (t.length >= 2 && !out.includes(t)) out.push(t);
+    return out.slice(0, 3);
+  };
   async function favAlbums(items) {
     const ids = [...new Set(items.filter((it) => it.add && it.thumb).map((it) => String(it.thumb)))];
     const byId = new Map();
@@ -982,19 +993,30 @@ const Views = (() => {
       for (const t of r.titles_loop || []) byId.set(String(t.id), t);
     }
     /* 编号过期（12-02 实例：「I Believe - ShinSeungHoon」喜爱里记的是 music/74671，曲库重扫后同一文件变成 76073）：
-       封面编号查不到的，按喜爱记的文件地址到所在文件夹找现在的编号（musicfolder，只读，和喜爱核对同一个查询；
-       不用 songinfo url:，它发现文件不在会把曲目从曲库删掉），再查一次专辑 */
+       封面编号查不到的，按喜爱的名字、文件名在曲库里检索（titles search:，只读），地址完全相同的就是它现在的编号，再查一次专辑。
+       12-03 改：原来用 musicfolder 按文件夹找，它会给库里没有的文件建记录、改最后扫描时间（不是只读）；
+       也不用 songinfo url:，它发现文件读不到会把曲目从曲库删掉（NAS 关机 / 刚开机时会误删）。
+       曲库里确实没有（被 LMS 删了、还没重扫回来）就仍按单曲放最后。 */
     const idOf = new Map();   // 喜爱项 → 现在的曲库编号
     for (const it of items) if (it.add && it.thumb && byId.has(String(it.thumb))) idOf.set(it, String(it.thumb));
     const stale = items.filter((it) => it.add && !idOf.has(it) && /^file:/.test(it.url) && !it.url.includes("#"));
-    const dirs = [...new Set(stale.map((it) => it.url.slice(0, it.url.lastIndexOf("/"))))];
-    const fresh = [];
-    for (const d of dirs) {
-      let loop = [];
-      try { loop = (await LMS.folderFiles(d)).folder_loop || []; } catch (_) { continue; }
-      const byPath = new Map(loop.filter((x) => x.url && x.id > 0).map((x) => [fileOf(x.url), String(x.id)]));
-      for (const it of stale) if (it.url.startsWith(d + "/")) { const id = byPath.get(fileOf(it.url)); if (id) { idOf.set(it, id); fresh.push(id); } }
-    }
+    const fresh = [], tried = new Map();   // 检索词 → Promise<地址→编号>
+    const look = (term) => {
+      if (!tried.has(term)) tried.set(term, LMS.findTracks(term).then((r) => new Map((r.titles_loop || [])
+        .filter((x) => x.url && Number(x.id) > 0).map((x) => [fileOf(x.url), String(x.id)]))).catch(() => new Map()));
+      return tried.get(term);
+    };
+    // 并行检索（最多 6 路）：一项一项等会很慢（12 项 × 最多 3 个词 = 36 次来回）；每一项内部仍按词的顺序找到就停
+    const one = async (it) => {
+      const path = fileOf(it.url);
+      if (!path) return;
+      for (const term of favTerms(it.name, path)) {
+        const id = (await look(term)).get(path);
+        if (id) { idOf.set(it, id); fresh.push(id); return; }
+      }
+    };
+    const todo = stale.slice();
+    await Promise.all(Array.from({ length: Math.min(6, todo.length) }, async () => { while (todo.length) await one(todo.shift()); }));
     const more = [...new Set(fresh)].filter((id) => !byId.has(id));
     for (let i = 0; i < more.length; i += 200) {
       const r = await LMS.trackAlbums(more.slice(i, i + 200)).catch(() => ({}));
@@ -1009,6 +1031,7 @@ const Views = (() => {
       groups.get(k).items.push(it);
     }
     for (const g of groups.values()) g.n = g.items.length;   // 喜爱里这一张专辑有几首
+    for (const it of items) if (idOf.has(it)) it.qid = idOf.get(it);   // 曲库编号：用来标出已在当前播放里的（markRows）
     return { groups: [...groups.values()], rest };
   }
   /* 按专辑的行（12-02 用户要求）：每张专辑一行，行尾「＋」把这张专辑在喜爱里的曲目加入当前播放，再后面是展开箭头；
@@ -1024,7 +1047,7 @@ const Views = (() => {
       </li>`).join("");
     const rows = groups.map((g, gi) => {
       const cov = (g.items.find((it) => it.thumb) || {}).thumb;
-      const kids = g.items.map((it, i) => `<li class="kid" data-kid="${gi}.${i}" data-i="${it.si}">
+      const kids = g.items.map((it, i) => `<li class="kid" data-kid="${gi}.${i}" data-i="${it.si}"${it.qid ? ` data-qid="${it.qid}"` : ""}>
           ${it.thumb !== undefined ? thumb(it.thumb, it.fmt) : `<span class="lead">${PLUS}</span>`}
           <div class="grow">${esc(it.name)}</div>
         </li>`).join("");
@@ -1036,7 +1059,7 @@ const Views = (() => {
       </li>
       <li class="alb-kids" data-kids="${esc(g.id)}" hidden><ul class="list kids">${kids}</ul></li>`;
     }).join("");
-    const singles = rest.map((it, i) => `<li data-i="${it.si}" data-r="${i}">
+    const singles = rest.map((it, i) => `<li data-i="${it.si}" data-r="${i}"${it.qid ? ` data-qid="${it.qid}"` : ""}>
         ${it.thumb !== undefined ? thumb(it.thumb, it.fmt) : (it.lead || "")}
         <div class="grow">${esc(it.name)}<div class="sub">不在曲库里，没法按专辑归类</div></div>
       </li>`).join("");
@@ -1111,6 +1134,7 @@ const Views = (() => {
     const selItems = [...groups.flatMap((g) => g.items), ...rest, ...dirs];
     selItems.forEach((it, i) => { it.si = i; });
     reset(favAlbumHtml(groups, rest, dirs));
+    markRows(S.cur);
     setTitle(arg ? arg.name : "");
     // 数量：直接写这一层有多少首曲子（12-02 用户要求；子收藏夹不算）
     setCount(items.filter((it) => !it.more).length, "首");
@@ -1120,7 +1144,16 @@ const Views = (() => {
     const fold = (li) => {
       const box = ls.querySelector(`li[data-kids="${li.dataset.alb}"]`);
       if (!box) return;
+      // 列表重排动画（12-03 第 6 步②）：下面的专辑行从原位置滑到新位置；展开的单曲稍后依次淡入
+      const below = []; for (let n = box.nextElementSibling; n && below.length < 30; n = n.nextElementSibling) below.push(n);
+      const snap = typeof flipSnap === "function" ? flipSnap(below) : [];
       box.hidden = !box.hidden;
+      if (snap.length) flipPlay(snap);
+      if (!box.hidden && typeof flipOff === "function" && !flipOff()) {
+        [...box.querySelectorAll("li.kid")].forEach((k, i) => k.style.setProperty("--ki", Math.min(i, 10)));
+        box.classList.remove("kids-in"); void box.offsetWidth; box.classList.add("kids-in");
+        clearTimeout(box._kt); box._kt = setTimeout(() => box.classList.remove("kids-in"), 900);
+      }
       li.setAttribute("aria-expanded", String(!box.hidden));
       const b = li.querySelector("[data-albfold]");
       if (b) { b.setAttribute("aria-label", box.hidden ? "展开单曲" : "收起单曲"); b.title = b.getAttribute("aria-label"); }
@@ -1216,7 +1249,7 @@ const Views = (() => {
   /* ---------- 搜索（侧边栏「搜索」或顶部搜索框） ---------- */
   async function search(term) {
     setTitle("");   // 顶部已有「搜索」，详情里不再重复
-    if (!term) { reset(empty("在上方搜索框输入艺人、专辑或歌曲")); document.getElementById("filter").focus(); return; }
+    if (!term) { reset(empty("在上方搜索框输入艺人、专辑或歌曲")); if (!isNarrow()) document.getElementById("filter").focus(); return; }   // 手机上不自动弹键盘
     reset(empty("正在搜索…"));
     const r = await LMS.search(term);
     const al = r.albums_loop || [], ar = r.contributors_loop || [], tr = r.tracks_loop || [];
@@ -1593,12 +1626,128 @@ const Views = (() => {
     playlist: (p) => playlistDetail(p),
     favorites: (f) => favorites(f),
     search: (term) => search(term),
+    libhome: () => libHome(),
   };
-  const TOP = new Set(["albums", "recent", "artists", "songs", "folders", "playlists", "favorites", "search", "cd"]);
+  const TOP = new Set(["albums", "recent", "artists", "songs", "folders", "playlists", "favorites", "search", "cd", "libhome"]);
+  /* ---------- 手机窄屏「资料库」Tab（12-03 第 5 步，照 wire2 ③）：分类首页 → 推入分类 → ‹ 资料库 返回 ----------
+     栈底放一层 {view:"libhome"}，分类本身算第 0 层：顶部「‹ 资料库」负责回首页，详情标题行的 ‹ 仍只管分类里面的层级 */
+  const isNarrow = () => matchMedia("(max-width: 500px)").matches;
+  // 资料库 Tab 和搜索 Tab（12-03 第 6 步③）共用推入 / 推出动画和左边缘右滑返回
+  const inLib = () => isNarrow() && ["lib", "search"].includes(document.getElementById("app").dataset.tab);
+  // 分类里面往下走了几层；只在「资料库首页 → 分类顶层」时为 0（这时由顶部「‹ 资料库」返回）
+  const libTop = () => stack.length === 1 && stack[0].view === "libhome" && !!current && TOP.has(current.view);
+  const depth = () => libTop() ? 0 : stack.length;
+  const LIB_CATS = ["artists", "albums", "songs", "folders"];   // 「最近添加」在下面有封面横排，列表里不再重复（12-03 用户要求）
+  function libHome() {
+    const ico = (v) => { const i = document.querySelector(`.nav-item[data-view=${v}] .ico`); return i ? i.outerHTML : ""; };
+    reset(`<div class="lib-home">
+      <div class="lib-rows">${LIB_CATS.map((v) => `<button class="lib-row" data-cat="${v}">${ico(v)}<span>${esc(CAT[v])}</span><i aria-hidden="true">›</i></button>`).join("")}</div>
+      <button class="lib-sec" data-cat="recent">最近添加<i aria-hidden="true">›</i></button>
+      <div class="lib-recent" id="lib-recent"></div></div>`);
+    setTitle("");
+    const box = document.getElementById("lib-recent");
+    const fmts = cardFmts();
+    let dead = false;
+    pager = { stop: () => { dead = true; fmts.stop(); } };
+    LMS.albums(0, 10, ["sort:new"]).then((r) => {
+      if (dead || !box.isConnected) return;
+      box.innerHTML = (r.albums_loop || []).map((a) => `
+        <button class="card" data-album="${a.id}">
+          ${a.artwork_track_id ? art(a.artwork_track_id) : `<div class="art fmt-ph" data-fmtalbum="${a.id}"></div>`}
+          <div class="t1">${esc(a.album)}</div><div class="t2">${esc(a.artist || "")}</div>
+        </button>`).join("") || empty("没有内容");
+      fmts.watch(box);
+    }).catch(() => { if (!dead) box.innerHTML = empty("加载失败"); });
+    content().onclick = (e) => {
+      const c = e.target.closest("[data-cat]");
+      if (c) return libPush(c.dataset.cat);
+      const a = e.target.closest("[data-album]");
+      if (a) open("album", a.dataset.album);
+    };
+  }
+  /* 推入 / 推出动画：新页面从右侧（推入）或左侧（推出）滑到位，曲线同 Tab 胶囊；减弱动态效果只淡入 150ms */
+  function libAnim(dir, fromX) {
+    if (!inLib()) return;
+    const els = [document.querySelector("#picker > .picker-head"), document.querySelector("#picker > .picker-cols")];
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const w = document.getElementById("picker").offsetWidth;
+    const x0 = fromX != null ? fromX : dir > 0 ? w * 0.4 : -w * 0.25;
+    els.forEach((el) => {
+      if (!el) return;
+      el.getAnimations().forEach((a) => a.cancel());
+      el.style.transform = "";
+      el.animate(still ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ transform: `translateX(${x0}px)`, opacity: fromX != null ? 1 : 0.2 }, { transform: "none", opacity: 1 }],
+      { duration: still ? 150 : 380, easing: still ? "ease-out" : "cubic-bezier(.32, .72, 0, 1)" });
+    });
+    // 动画期间 .picker-cols 带 transform，会成为 head-up 标题行（absolute）的定位基准，标题行会掉到列表上；加临时 class 抵消（12-03 文件夹进入重叠）
+    const pk = document.getElementById("picker"), tok = (libAnim.tok = (libAnim.tok || 0) + 1);
+    pk.classList.add("lib-moving");
+    Promise.all(els.flatMap((el) => (el ? el.getAnimations() : [])).map((an) => an.finished)).catch(() => {}).then(() => { if (libAnim.tok === tok) pk.classList.remove("lib-moving"); });
+  }
+  function libPush(cat) {
+    if (locked) return lockedMsg();
+    stack.length = 0;
+    stack.push({ view: "libhome" });
+    artMemo = null;
+    rootView = cat;
+    document.getElementById("filter").value = "";
+    go(cat);
+    libAnim(1);
+  }
+  /* 返回一层：分类里先回上一层，到了分类顶层再回资料库首页；fromX：左边缘右滑松手时页面已移到的位置 */
+  function goBack(fromX) {
+    const prev = stack.pop();
+    if (!prev) return false;
+    go(prev.view, prev.arg);
+    libAnim(-1, fromX);
+    return true;
+  }
+  /* 记住资料库里的位置：离开资料库 Tab 时记下栈、当前页和滚动位置，回来时原样恢复（刷新网页后从首页开始） */
+  let libMemo = null;
+  function libSave() {
+    if (!current || !pickerOpen()) return;
+    libMemo = { stack: stack.map((x) => ({ ...x })), cur: { ...current }, root: rootView, top: content().scrollTop };
+  }
+  async function libEnter() {
+    const m = libMemo; libMemo = null;
+    if (!m || m.cur.view === "libhome") return root("libhome");
+    showPicker(true);
+    stack.length = 0; stack.push(...m.stack);
+    rootView = m.root;
+    document.getElementById("filter").value = "";
+    if (!TOP.has(m.cur.view)) setCols(m.root);
+    await go(m.cur.view, m.cur.arg);
+    if (current && current.view === m.cur.view && m.top) {
+      if (pager && pager.fill) await pager.fill(Math.ceil(m.top / 50) + 12);
+      content().scrollTop = m.top;
+    }
+  }
 
+  /* 手机窄屏「搜索」Tab（12-03 第 6 步③）：用同一个选曲窗口跑全库搜索（search 视图），顶部只留加长的搜索框。
+     离开时记下搜索词、走到哪一层、滚到哪；回来原样恢复（刷新网页后清空）。不记搜索历史（12-02 定） */
+  let srchMemo = null;
+  function srchSave() {
+    if (!current || !pickerOpen() || rootView !== "search") return;
+    srchMemo = { stack: stack.map((x) => ({ ...x })), cur: { ...current }, top: content().scrollTop, term: document.getElementById("filter").value };
+  }
+  async function srchEnter() {
+    const m = srchMemo; srchMemo = null;
+    root("search");
+    if (!m || !m.term.trim()) return;
+    const fb = document.getElementById("filter");
+    fb.value = m.term;
+    stack.length = 0; stack.push(...m.stack);
+    await go(m.cur.view, m.cur.arg);
+    if (current && current.view === m.cur.view && m.top) {
+      if (pager && pager.fill) await pager.fill(Math.ceil(m.top / 50) + 12);
+      content().scrollTop = m.top;
+    }
+  }
   let rootView = "albums";   // 从侧边栏打开的分类
   async function go(view, arg) {
     current = { view, arg };
+    if (view === "libhome") rootView = "libhome";
     content().onclick = null;
     // 标题行右侧的按键（播放列表的「删除」「加入」「播放」），换页面时清掉
     const va = document.getElementById("view-act"); va.innerHTML = ""; va.onclick = null;
@@ -1615,14 +1764,16 @@ const Views = (() => {
     if (TOP.has(view)) setCols(view);   // 换分类时重设一栏/两栏；进入详情时左栏保持不动
     // 两栏里从详情再点进下一层（艺人 → 专辑，有返回栈）：左栏再缩到 1/5，专辑页占 4/5；返回到详情恢复 2/5
     else cols().classList.toggle("deep", stack.length > 0 && cols().classList.contains("detail"));
-    document.getElementById("btn-back").hidden = !stack.length;
+    document.getElementById("btn-back").hidden = !depth();
+    document.getElementById("lib-back").hidden = !libTop();   // 分类顶层：顶部「‹ 资料库」
     // 文件夹里往下走时，「‹ 文件夹名」这一行上移，顶替窗口顶部的「文件夹 N 项」
-    document.getElementById("picker").classList.toggle("head-up", (["folders", "artists"].includes(rootView) && stack.length > 0) || plHead);
+    document.getElementById("picker").classList.toggle("head-up", (["folders", "artists"].includes(rootView) && depth() > 0) || plHead);
     document.getElementById("picker").classList.toggle("pl-head", plHead);
+    document.getElementById("picker").classList.toggle("at-libhome", view === "libhome");   // 窄屏资料库首页：标题居中
     syncHead();
     try { await ROUTES[view](arg); } catch (e) { reset(empty("加载失败：" + e.message)); }
   }
-  function open(view, arg) { if (current) stack.push(current); go(view, arg); }
+  function open(view, arg) { if (current) stack.push(current); go(view, arg); libAnim(1); }
   /* 选曲窗口：从左侧分类打开；关闭时向左缩回边栏后面，动画结束再隐藏 */
   let closeTok = 0;          // 缩回途中又被打开时，作废这次缩回
   const pickerOpen = () => {
@@ -1674,6 +1825,7 @@ const Views = (() => {
     locked = on;
     document.getElementById("app").classList.toggle("lib-locked", on);
     libCache.clear(); fmtCache.clear(); peekCache.clear();
+    libMemo = null; srchMemo = null;   // 资料库、搜索记的位置里有旧 id，作废
     if (on && pickerOpen() && rootView !== "cd") showPicker(false);
   }
   /* 从信息面板点专辑名：选曲窗口滑入，直接打开这首曲目所在的文件夹；返回键回到「文件夹」顶层 */
@@ -1698,7 +1850,7 @@ const Views = (() => {
   let foldMemo = null;   // { stack, cur, top, at }
   function saveFolders() {
     if (rootView !== "folders" || !current || !pickerOpen()) return;
-    foldMemo = { stack: stack.map((x) => ({ ...x })), cur: { ...current }, top: content().scrollTop, at: Date.now() };
+    foldMemo = { stack: stack.filter((x) => x.view !== "libhome").map((x) => ({ ...x })), cur: { ...current }, top: content().scrollTop, at: Date.now() };
   }
   async function restoreFolders() {
     const m = foldMemo; foldMemo = null;
@@ -1730,6 +1882,13 @@ const Views = (() => {
     document.querySelectorAll(".tracks tr[data-id]").forEach((tr) => tr.classList.toggle("playing", tr.dataset.id === id && !grayOnly(tr)));
     document.querySelectorAll("#picker tr[data-id], #picker li[data-id]").forEach((el) =>
       el.classList.toggle("queued", (el.dataset.id !== id || grayOnly(el)) && inQ.has(el.dataset.id)));
+    /* 我的喜爱（12-03 用户要求「已经添加的曲目没有标识」）：单曲行带 data-qid（喜爱找回的曲库编号），在当前播放里就打圆标，
+       正在播放的那首也打；专辑行：这张在喜爱里的曲目全在当前播放里才打 */
+    document.querySelectorAll("#picker li[data-qid]").forEach((el) => el.classList.toggle("queued", inQ.has(el.dataset.qid)));
+    document.querySelectorAll("#picker li[data-alb]").forEach((li) => {
+      const ks = [...document.querySelectorAll(`#picker li[data-kids="${CSS.escape(li.dataset.alb)}"] li[data-kid]`)];
+      li.classList.toggle("queued", ks.length > 0 && ks.every((k) => k.dataset.qid && inQ.has(k.dataset.qid)));
+    });
     // CD 页的曲目没有曲库 id，按「轨号@起点」对：同一张盘的同一轨才算
     const rows = document.querySelectorAll("#picker tr[data-cdkey]");
     if (!rows.length) return;
@@ -1879,13 +2038,21 @@ const Views = (() => {
     p.style.transform = `translateX(${x}px)`;
     mainFollow(x, "none");
   }
+  let tabHome = null;        // 窄屏：切回「主页」Tab（Tab 栏建好后赋值）
   /* 松手：拉过窗口宽度 1/4（或快速一甩）就关闭，不够就弹回；返回是否关闭 */
   function pickRelease(ok) {
     const p = document.getElementById("picker");
     if (!pd) return false;
     const { x, v } = pd;
     pd = null;
-    if (ok && (-x > p.offsetWidth / 4 || (v < -0.6 && -x > 30))) { showPicker(false, true); return true; }
+    if (ok && (-x > p.offsetWidth / 4 || (v < -0.6 && -x > 30))) {
+      const t = document.getElementById("app").dataset.tab;
+      if (isNarrow() && t === "lib") libSave();                // 窄屏资料库被滑走：记下位置，Tab 回到主页（12-03 用户要求）
+      if (isNarrow() && t === "search") srchSave();            // 搜索页同样
+      showPicker(false, true);
+      if (isNarrow() && (t === "lib" || t === "fav" || t === "search") && tabHome) tabHome();
+      return true;
+    }
     p.style.transition = "transform .2s ease";
     p.style.transform = "";
     mainFollow(0, "padding-left .2s ease");                     // 弹回：「当前播放」跟着一起回去
@@ -1900,7 +2067,8 @@ const Views = (() => {
     p.addEventListener("pointerdown", (e) => {
       g = null;
       if (e.button > 0 || !pickerOpen()) return;
-      if (e.target.closest("#picker-resize, #pick-split, input, textarea, select")) return;
+      if (e.target.closest("#picker-resize, #pick-split, input, textarea, select, .lib-recent")) return;   // 最近添加横排：横向是滚动
+      if (inLib() && stack.length && e.clientX <= 24) return;   // 窄屏资料库左边缘：留给右滑返回
       g = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
     });
     p.addEventListener("pointermove", (e) => {
@@ -1927,10 +2095,53 @@ const Views = (() => {
     p.addEventListener("pointercancel", end(false));
   }
 
+  /* ---------- 窄屏资料库：从屏幕左边缘（24px 内）向右滑返回上一层 ----------
+     页面跟手右移；松手时拉过 1/3 屏宽或快速一甩就返回，不够就弹回 */
+  function bindEdgeBack() {
+    const p = document.getElementById("picker");
+    const EDGE = 24, START = 10;
+    const parts = () => [p.querySelector(":scope > .picker-head"), p.querySelector(":scope > .picker-cols")];
+    const place = (x, trans) => parts().forEach((el) => { if (el) { el.style.transition = trans; el.style.transform = x ? `translateX(${x}px)` : ""; } });
+    let g = null;
+    p.addEventListener("pointerdown", (e) => {
+      g = null;
+      if (e.button > 0 || !inLib() || !stack.length || e.clientX > EDGE) return;
+      g = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, dx: 0, v: 0, t: 0 };
+    });
+    p.addEventListener("pointermove", (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.on) {
+        if (Math.abs(dy) > START && Math.abs(dy) > dx) { g = null; return; }   // 竖向：是滚动
+        if (dx < START) return;
+        g.on = true;
+        try { p.setPointerCapture(g.id); } catch (_) { /* 合成事件没有活动指针 */ }
+      }
+      e.preventDefault();
+      const x = Math.max(0, dx - START);
+      if (g.t) g.v = (x - g.dx) / Math.max(8, e.timeStamp - g.t);
+      g.dx = x; g.t = e.timeStamp;
+      place(x, "none");
+    });
+    const end = (ok) => (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const { on, dx, v } = g;
+      g = null;
+      if (!on) return;
+      swallowClick(p);
+      if (ok && (dx > p.offsetWidth / 3 || (v > 0.5 && dx > 30))) { place(0, "none"); goBack(); return; }
+      place(0, "transform .25s cubic-bezier(.32, .72, 0, 1)");
+      setTimeout(() => parts().forEach((el) => { if (el && !el.style.transform) el.style.transition = ""; }), 270);
+    };
+    p.addEventListener("pointerup", end(true));
+    p.addEventListener("pointercancel", end(false));
+  }
+
   function init() {
     bindResize();
     bindSplit();
     bindSwipeClose();
+    bindEdgeBack();
     document.getElementById("sidebar").addEventListener("click", (e) => {
       const b = e.target.closest(".nav-item[data-view]");
       if (!b || !TOP.has(b.dataset.view)) return;
@@ -1940,12 +2151,165 @@ const Views = (() => {
       root(b.dataset.view);
       if (S.pickerOpened) S.pickerOpened();
     });
-    document.getElementById("btn-back").onclick = () => { const prev = stack.pop(); if (prev) go(prev.view, prev.arg); };
+    /* 手机窄屏（≤500px）底部 Tab：主页=当前播放；我的喜爱；资料库（整页）；搜索（空白页）。
+       4 个 Tab 同级：切换时先收起选曲窗口再按需打开。宽屏时 Tab 栏被 CSS 隐藏，这段不会被触发 */
+    const tabbar = document.getElementById("tabbar");
+    if (tabbar) {
+      const narrow = matchMedia("(max-width: 500px)");
+      /* Tab 切换动效（12-03，照 mobile-animation.md 录屏 3）：
+         · 4 个 Tab 共用一块选中胶囊 #tab-pill，从旧位置滑到新位置；前沿先走、后沿跟上，途中被拉长，高度缩约 12%；
+         · 其余图标让位（FLIP：先量旧位置，换类后量新位置，从差值滑回 0）；新选中项的文字在走完约一半后淡入；
+         · 新页面内容淡入（旧页面直接收起 / 淡出）。动画中途再点：从胶囊当前所在位置接着走，不锁输入；
+         · 系统「减弱动态效果」：胶囊直接到位，只留 150ms 淡入。 */
+      const pill = document.getElementById("tab-pill");
+      const still = matchMedia("(prefers-reduced-motion: reduce)");
+      const EASE = "cubic-bezier(.32, .72, 0, 1)";
+      let pillAnim = null;
+      const pillBox = () => { const a = tabbar.querySelector(".tab-item.active"); return a ? { l: a.offsetLeft, w: a.offsetWidth } : null; };
+      const placePill = () => {   // 不带动画直接放到选中项下面（初始化、窗口变化）
+        if (pillAnim) return;
+        const b = pillBox(); if (!b || !b.w) return;
+        pill.style.left = b.l + "px"; pill.style.width = b.w + "px";
+      };
+      const fadeIn = (el) => {
+        if (!el || el.hidden) return;
+        el.animate([{ opacity: 0 }, { opacity: 1 }], still.matches
+          ? { duration: 150, easing: "ease-out" }
+          : { duration: 260, delay: 90, easing: "ease-out", fill: "backwards" });
+      };
+      const setTab = (t, anim) => {
+        const items = [...tabbar.querySelectorAll(".tab-item")];
+        const icoX = items.map((b) => b.querySelector(".ico").getBoundingClientRect().left);
+        // 胶囊起点：动画中途被打断就从当前画面上的位置算起
+        const tb = tabbar.getBoundingClientRect(), pr = pill.getBoundingClientRect();
+        const from = { l: pr.left - tb.left, w: pr.width };
+        const busy = !!pillAnim;
+        if (pillAnim) { pillAnim.cancel(); pillAnim = null; }
+        items.forEach((b) => {
+          const on = b.dataset.tab === t;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.getElementById("tab-search").hidden = true;   // 旧的空白页，搜索改用选曲窗口（12-03 第 6 步③）
+        document.getElementById("app").dataset.tab = t;
+        document.getElementById("picker").classList.toggle("fav-mode", t === "fav");   // 三段切换条只在喜爱 Tab 显示
+        const to = pillBox();
+        if (!anim || !to || !to.w || !narrow.matches) return placePill();
+        pill.style.left = to.l + "px"; pill.style.width = to.w + "px";
+        const content = t === "home" ? document.getElementById("main") : document.getElementById("picker");
+        if (still.matches) return fadeIn(content);
+        const dur = busy ? 360 : 440;
+        // 胶囊：左右两条边分开走，前沿（运动方向那条）在一半时已走 85%，后沿只走 35% → 中途被拉长
+        const L0 = from.l, R0 = from.l + from.w, L1 = to.l, R1 = to.l + to.w, right = L1 >= L0;
+        const lead = 0.85, trail = 0.35;
+        const Lm = L0 + (L1 - L0) * (right ? trail : lead), Rm = R0 + (R1 - R0) * (right ? lead : trail);
+        pillAnim = pill.animate([
+          { left: L0 + "px", width: from.w + "px", transform: "scaleY(1)" },
+          { left: Lm + "px", width: (Rm - Lm) + "px", transform: "scaleY(.88)", offset: 0.5 },
+          { left: L1 + "px", width: to.w + "px", transform: "scaleY(1)" },
+        ], { duration: dur, easing: EASE });
+        const me = pillAnim;
+        me.onfinish = me.oncancel = () => { if (pillAnim === me) pillAnim = null; };
+        // 图标让位：从旧位置滑到新位置
+        items.forEach((b, i) => {
+          const dx = icoX[i] - b.querySelector(".ico").getBoundingClientRect().left;
+          if (Math.abs(dx) > 0.5) b.querySelector(".ico").animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: dur, easing: EASE });
+        });
+        // 新选中项的文字：走完约 45% 后淡入
+        const sp = tabbar.querySelector(".tab-item.active > span");
+        if (sp) sp.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: dur, easing: "ease-out" });
+        fadeIn(content);
+      };
+      /* 「我的喜爱」三段切换（12-03 第 4 步）：喜爱列表 / 播放列表 / CD播放器，同一页内切换；每次进入 Tab 都在喜爱列表（12-03 改）。
+         CD 段只在装了 CDplayer 插件时出现（app.js 查到后去掉 .no-cd）；没接光驱时灰字，点开显示原来的提示页 */
+      tabHome = () => setTab("home", true);
+      const seg = document.getElementById("fav-seg");
+      const SEGS = ["favorites", "playlists", "cd"];   // 喜爱列表放第一段（12-03 用户要求）
+      const segOk = (v) => SEGS.includes(v) && !(v === "cd" && seg.classList.contains("no-cd"));
+      let segNow = "favorites";   // 当前段；每次进入喜爱 Tab 都回到喜爱列表（12-03 用户要求，不再记住上次的段）
+      const segEff = () => segOk(segNow) ? segNow : "favorites";
+      try { localStorage.removeItem("daphile.favseg"); } catch (_) { /* 旧版记下的段，清掉 */ }
+      const segPaint = (anim) => {
+        const vis = SEGS.filter((v) => v !== "cd" || !seg.classList.contains("no-cd"));
+        const e = segEff();
+        seg.classList.toggle("still", !anim || still.matches);   // 减弱动态效果：滑块直接到位
+        seg.style.setProperty("--n", vis.length);
+        seg.style.setProperty("--i", vis.indexOf(e));
+        seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.seg === e ? "true" : "false"));
+      };
+      const segOpen = (v, anim) => {
+        segNow = v;
+        segPaint(anim);
+        root(segEff());
+        if (S.pickerOpened) S.pickerOpened();
+      };
+      seg.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-seg]");
+        if (!b) return;
+        if (b.dataset.seg === segEff() && current && current.view === segEff()) return;   // 点已选中的段且就在这一段顶层：不动
+        if (locked && b.dataset.seg !== "cd") return lockedMsg();
+        if (S.closeMore) S.closeMore();
+        segOpen(b.dataset.seg, true);
+      });
+      /* CD 插件查到后（app.js）调用：重排段数；正停在 CD 段而插件没了，换回喜爱列表 */
+      S.segCd = (has) => {
+        seg.classList.toggle("no-cd", !has);
+        const was = current && current.view;
+        segPaint(false);
+        if (document.getElementById("app").dataset.tab === "fav" && pickerOpen() && SEGS.includes(was) && was !== segEff()) segOpen(segNow, false);
+      };
+      cdDriveHooks.push((d) => seg.classList.toggle("nodrv", d === false));
+      if (cdDrive === false) seg.classList.add("nodrv");
+      segPaint(false);
+      if (window.ResizeObserver) new ResizeObserver(placePill).observe(tabbar);
+      if (narrow.addEventListener) narrow.addEventListener("change", placePill); else narrow.addListener(placePill);
+      placePill();
+      tabbar.addEventListener("click", (e) => {
+        const b = e.target.closest(".tab-item[data-tab]");
+        if (!b) return;
+        const t = b.dataset.tab;
+        if (t === "lib" && locked) return lockedMsg();
+        if (t === "fav" && locked && !segOk("cd")) return lockedMsg();   // 修复曲库期间只有 CD 段能用：有 CD 段就直接进 CD
+        if (S.closeMore) S.closeMore();
+        const wasLib = document.getElementById("app").dataset.tab === "lib";
+        const wasSrch = document.getElementById("app").dataset.tab === "search";
+        if (wasLib && t !== "lib") libSave();             // 离开资料库：记下走到哪一层、滚到哪
+        if (wasSrch && t !== "search") srchSave();        // 离开搜索：记下搜索词和位置
+        if (t === "search" && locked) return lockedMsg();
+        if (t === "home") { if (pickerOpen()) showPicker(false); }
+        else if (t === "search") {
+          if (wasSrch && pickerOpen()) {                   // 再点一次「搜索」：在详情里就回到结果，在结果里就把光标放进搜索框
+            if (stack.length) { const b = stack[0]; stack.length = 0; go(b.view, b.arg); libAnim(-1); }
+            else document.getElementById("filter").focus();
+          } else srchEnter();
+          if (S.pickerOpened) S.pickerOpened();
+        }
+        else if (t === "fav") segOpen(locked ? "cd" : "favorites", false);   // 进入喜爱 Tab：总是喜爱列表（修复曲库期间进 CD）
+        else {
+          if (wasLib && pickerOpen()) {                    // 再点一次「资料库」：回到分类首页
+            if (current && current.view !== "libhome") { libMemo = null; root("libhome"); libAnim(-1); }
+          } else libEnter();
+          if (S.pickerOpened) S.pickerOpened();
+        }
+        if (b.classList.contains("active") && t !== "fav" && t !== "lib") return;   // 点已选中的主页 / 搜索：不切 Tab
+        setTab(t, true);
+      });
+      // 齿轮：窄屏放顶栏左上角，宽屏放回边栏底部（同一个节点，原有设置菜单的事件继续有效）
+      const gear = document.getElementById("btn-set");
+      const placeGear = () => {
+        const host = narrow.matches ? document.querySelector(".topbar") : document.querySelector(".foot-left");
+        if (gear && host && gear.parentNode !== host) host.prepend(gear);
+      };
+      if (narrow.addEventListener) narrow.addEventListener("change", placeGear); else narrow.addListener(placeGear);
+      placeGear();
+    }
+    document.getElementById("btn-back").onclick = () => goBack();
+    document.getElementById("lib-back").onclick = () => goBack();
     document.getElementById("filter").addEventListener("input", (e) => {
       clearTimeout(filterTimer);
       const term = e.target.value.trim();
       filterTimer = setTimeout(() => {
-        stack.length = 0;
+        stack.length = stack[0] && stack[0].view === "libhome" ? 1 : 0;   // 窄屏资料库：栈底的首页留着
         if (FIND.has(rootView)) go(rootView, term || undefined);    // 艺人 / 专辑 / 歌曲：只在本分类里查；清空回到全部
         else if (term) go("search", term);                          // 搜索页：全库搜索（一栏）
         else go(rootView);                                          // 清空：回到原来的分类
