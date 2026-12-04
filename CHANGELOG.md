@@ -3,6 +3,25 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.3] - 2026-12-04
+
+### Added
+- **Spectrum on the phone player page** (`index.html` `#ps-vu` / `#ps-vu-cv`, `rhythm.js` `attachSheet` / `setSheet`): `active()` now includes the sheet; LED bars are drawn only while the page is open and stop when it closes; formats without data show `.na` ("不可用").
+- **Full-page drag to close** (`app.js` `drag`): pointerdown is bound to the whole `#ps-sheet` (grab handle and progress bar excluded); a vertical move of at least 6 px and larger than the horizontal one counts as a drag, then `setPointerCapture`; a click within 500 ms after a drag is swallowed in the capture phase (`PS.dragAt`).
+- **Home tab dot** (`markHomeNew`, `.tab-item.has-new`): a red dot on the home tab after a successful add from another tab; removed in `setTab('home')`.
+- **Search empty state icon** (`.srch-blank .srch-ico`): a 56 px search icon above the hint, phone only.
+
+### Changed
+- Phone player bar: heart moved to the centre of the cover (`.player .lcd-fav`, positioned against `#player`; hidden together with the cover while the sheet is open). A click on `#player` left of the shuffle button opens the sheet, excluding buttons, inputs, labels, `.devices`, `.vol-pop` and `.vu-big`.
+- Phone light / dark switch moved into the gear menu's shut-down row (`#set-off-row`, `placeGear`); on wide screens it returns beside the gear.
+- Phone tab pill is black; a swipe from the left edge on the library home goes to the home tab.
+- `bindTheme` re-evaluates the theme when crossing the 500 px breakpoint.
+
+### Fixed
+- **Player page heart was always 17 px**: `.ps-fav svg` inside the media query lost to the later global `.fav-btn svg`; now `.ps-sheet .ps-fav svg` (24 px).
+- **Progress bar shrank under the cover in Safari**: `position: relative` on `.player .lcd` made it the containing block of the absolute bottom progress bar; removed, so the bar again runs from the cover to the next button.
+- `setPointerCapture` on the progress bar no longer throws for synthetic pointers (wrapped in try/catch).
+
 ## [0.7.2] - 2026-12-03
 
 ### Added

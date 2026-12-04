@@ -1249,7 +1249,8 @@ const Views = (() => {
   /* ---------- 搜索（侧边栏「搜索」或顶部搜索框） ---------- */
   async function search(term) {
     setTitle("");   // 顶部已有「搜索」，详情里不再重复
-    if (!term) { reset(empty("在上方搜索框输入艺人、专辑或歌曲")); if (!isNarrow()) document.getElementById("filter").focus(); return; }   // 手机上不自动弹键盘
+    // 空白页：提示文字上方放一个大搜索图标（12-03 晚用户要求；只在窄屏显示，宽屏由 CSS 隐藏）
+    if (!term) { reset(`<div class="empty srch-blank"><svg class="srch-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L20.5 20.5"/></svg>${esc("在上方搜索框输入艺人、专辑或歌曲")}</div>`); if (!isNarrow()) document.getElementById("filter").focus(); return; }   // 手机上不自动弹键盘
     reset(empty("正在搜索…"));
     const r = await LMS.search(term);
     const al = r.albums_loop || [], ar = r.contributors_loop || [], tr = r.tracks_loop || [];
@@ -1807,7 +1808,7 @@ const Views = (() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
     if (swiped) {
       p.style.transition = "transform .18s ease-in";
-      p.style.transform = "translateX(-100%)";
+      p.style.transform = isNarrow() ? "translateX(100%)" : "translateX(-100%)";   // 窄屏往右滑出
       setTimeout(done, 200);
       return;
     }
@@ -2031,7 +2032,7 @@ const Views = (() => {
   };
   function pickDrag(x, t) {
     const p = document.getElementById("picker");
-    x = Math.max(x, -p.offsetWidth);                            // 最多拉到整个窗口藏进边栏
+    x = Math.max(-p.offsetWidth, Math.min(x, p.offsetWidth));   // 最多拉出整个窗口宽度（窄屏往右，宽屏往左）
     if (!pd) { pd = { x: 0, t: 0, v: 0 }; p.style.transition = "none"; }
     if (pd.t) pd.v = (x - pd.x) / Math.max(8, t - pd.t);        // 速度 px/ms，负数是向左
     pd.x = x; pd.t = t;
@@ -2045,7 +2046,8 @@ const Views = (() => {
     if (!pd) return false;
     const { x, v } = pd;
     pd = null;
-    if (ok && (-x > p.offsetWidth / 4 || (v < -0.6 && -x > 30))) {
+    const s = isNarrow() ? 1 : -1;                              // 窄屏往右滑回主页（12-03 用户要求），宽屏往左收起
+    if (ok && (s * x > p.offsetWidth / 4 || (s * v > 0.6 && s * x > 30))) {
       const t = document.getElementById("app").dataset.tab;
       if (isNarrow() && t === "lib") libSave();                // 窄屏资料库被滑走：记下位置，Tab 回到主页（12-03 用户要求）
       if (isNarrow() && t === "search") srchSave();            // 搜索页同样
@@ -2076,12 +2078,13 @@ const Views = (() => {
       const dx = e.clientX - g.x, dy = e.clientY - g.y;
       if (!g.on) {
         if (Math.abs(dy) > START) { g = null; return; }            // 竖向：是滚动
-        if (dx > -START || -dx < Math.abs(dy) * 1.5) return;        // 还没确定是向左横滑
-        g.on = true;
+        const s = isNarrow() ? 1 : -1;                              // 窄屏：从左往右滑回主页（12-03 用户要求）；宽屏：向左收起
+        if (s * dx < START || s * dx < Math.abs(dy) * 1.5) return;  // 还没确定是这个方向的横滑
+        g.on = true; g.s = s;
         try { p.setPointerCapture(g.id); } catch (_) { /* 忽略 */ }
       }
       e.preventDefault();
-      pickDrag(Math.min(0, dx + START), e.timeStamp);              // 扣掉起步的 12px，窗口不会突然一跳
+      pickDrag(g.s > 0 ? Math.max(0, dx - START) : Math.min(0, dx + START), e.timeStamp);   // 扣掉起步的 12px，窗口不会突然一跳
     });
     const end = (ok) => (e) => {
       if (!g || e.pointerId !== g.id) return;
@@ -2189,6 +2192,7 @@ const Views = (() => {
           const on = b.dataset.tab === t;
           b.classList.toggle("active", on);
           b.setAttribute("aria-selected", on ? "true" : "false");
+          if (on && t === "home") b.classList.remove("has-new");   // 进主页：变动标记已看到
         });
         document.getElementById("tab-search").hidden = true;   // 旧的空白页，搜索改用选曲窗口（12-03 第 6 步③）
         document.getElementById("app").dataset.tab = t;
@@ -2299,6 +2303,10 @@ const Views = (() => {
       const placeGear = () => {
         const host = narrow.matches ? document.querySelector(".topbar") : document.querySelector(".foot-left");
         if (gear && host && gear.parentNode !== host) host.prepend(gear);
+        // 深浅开关：窄屏放进齿轮菜单「关机」一行的最右边（12-03 晚用户要求）；宽屏回到边栏底部齿轮右边
+        const sw = document.getElementById("btn-theme"), offRow = document.getElementById("set-off-row");
+        if (narrow.matches) { if (sw && offRow && sw.parentNode !== offRow) offRow.append(sw); }
+        else if (gear && sw && gear.nextElementSibling !== sw) gear.after(sw);
       };
       if (narrow.addEventListener) narrow.addEventListener("change", placeGear); else narrow.addListener(placeGear);
       placeGear();

@@ -16,7 +16,7 @@ const Rhythm = (() => {
   let busy = false, failUntil = 0;
   const bars = new Float32Array(NB);
   let raf = 0;
-  const active = () => on || big;
+  const active = () => on || big || sheet;   // sheet：手机播放页底部的频谱（12-03 晚），播放页打开期间取数
 
   try { on = localStorage.getItem(KEY) === "1"; big = localStorage.getItem(KEY_BIG) === "1"; } catch (_) { /* 忽略 */ }
 
@@ -396,6 +396,7 @@ const Rhythm = (() => {
     }
     if (on && !big) draw(cv, g, any, 2, 3);       // 大频谱打开时，小格换回进度条，不画
     if (big && bcv) draw(bcv, bg, any, 3, 5);
+    if (sheet && scv) draw(scv, sg, any, 3, 5);
   }
 
   /* LED 梯格频谱：每个频段一根细柱，柱子由一格格短横条叠成，单色；两声道都没声音时全部熄灭。
@@ -421,6 +422,7 @@ const Rhythm = (() => {
   function mark(na) {
     if (cv) cv.parentNode.classList.toggle("na", na);
     if (bcv) bcv.parentNode.classList.toggle("na", na);
+    if (scv) scv.parentNode.classList.toggle("na", na);
   }
 
   function save() {
@@ -444,8 +446,16 @@ const Rhythm = (() => {
     apply();
   }
 
+  /* 手机播放页的频谱：打开播放页时 setSheet(true)，收起时 false；不记住、不影响播放条小格和大频谱的开关 */
+  let sheet = false, scv = null, sg = null;
+  function attachSheet(c) { scv = c; sg = c.getContext("2d"); }
+  function setSheet(v) {
+    sheet = !!v && !!scv;
+    if (scv && !sheet) sg.clearRect(0, 0, scv.width, scv.height);
+    if (active()) { load(); if (!raf) raf = requestAnimationFrame(frame); }
+  }
   return {
-    attach, setTrack, setOn, setBig,
+    attach, setTrack, setOn, setBig, attachSheet, setSheet,
     get on() { return on; },
     get big() { return big; },
     setDelay: (s) => { delay = Number(s) || 0; },

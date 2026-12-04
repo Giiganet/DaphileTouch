@@ -63,8 +63,14 @@ async function addAct(fn, errMsg = "加入失败") {
   let ok = true;
   try { await fn(); } catch (e) { ok = false; toast(errMsg + "：" + e.message); }
   Adding.n--;
+  if (ok) markHomeNew();
   if (!Adding.n) { if (ok) Adding.until = Date.now() + 5000; else showAdding(false); }
   setTimeout(poll, 150);
+}
+/* 窄屏：加歌成功且不在主页时，「主页」Tab 图标右上角出现小红点，表示当前播放有变动；进主页后消失（12-03 用户要求） */
+function markHomeNew() {
+  const h = document.querySelector('.tab-item[data-tab="home"]');
+  if (h && !h.classList.contains("active") && matchMedia("(max-width: 500px)").matches) h.classList.add("has-new");   // 宽屏没有 Tab 栏
 }
 function checkAdding() {
   if (Adding.n || !Adding.until || !S.st) return;
@@ -965,15 +971,7 @@ function bindTheme() {
     apply._t = setTimeout(() => root.classList.remove("theme-anim"), 350);
     sync();
   };
-  /* 手机窄屏（12-03 用户定）：没有开关，深浅色只跟随 iPhone 系统设置；本机记下的手动设置不用 */
-  const narrow = matchMedia("(max-width: 500px)");
-  const fit = () => {
-    let o = null;
-    try { o = (localStorage.getItem(KEY) || "").split("@"); } catch (_) { /* 忽略 */ }
-    const sys = sysTheme(), t = !narrow.matches && o && o[1] === sys && (o[0] === "dark" || o[0] === "light") ? o[0] : sys;
-    if (root.dataset.theme !== t) apply(t);
-  };
-  if (narrow.addEventListener) narrow.addEventListener("change", fit); else narrow.addListener(fit);
+  /* 手机窄屏：12-03 晚用户改主意，顶栏齿轮右边也放开关，规则同 iPad（手动临时盖过系统，系统切换时恢复跟随） */
   btn.onclick = () => {
     const t = root.dataset.theme === "dark" ? "light" : "dark", sys = sysTheme();
     try {
@@ -988,6 +986,16 @@ function bindTheme() {
   };
   if (mq.addEventListener) mq.addEventListener("change", onSys);
   else if (mq.addListener) mq.addListener(onSys);         // 老版 Safari（iOS 13 及以前）
+  /* 跨 500px 断点（转屏、拉窗口）时按本机记忆重算一次：记忆作废（系统已换色）就跟随系统 */
+  const narrow = matchMedia("(max-width: 500px)");
+  const fit = () => {
+    let o = null;
+    try { o = (localStorage.getItem(KEY) || "").split("@"); } catch (_) { /* 忽略 */ }
+    const sys = sysTheme(), t = o && o[1] === sys && (o[0] === "dark" || o[0] === "light") ? o[0] : sys;
+    if (root.dataset.theme !== t) apply(t);
+  };
+  if (narrow.addEventListener) narrow.addEventListener("change", fit);
+  else if (narrow.addListener) narrow.addListener(fit);
   sync();
 }
 
@@ -1944,9 +1952,10 @@ function psDone() {
   const sh = $("ps-sheet"), app = $("app");
   if (PS.open) { psApply(1); return; }
   sh.hidden = $("ps-dim").hidden = true;
+  if (typeof Rhythm !== "undefined" && Rhythm.setSheet) Rhythm.setSheet(false);
   sh.style.transform = sh.style.opacity = app.style.transform = app.style.borderRadius = "";
   app.classList.remove("ps-under");
-  document.querySelector(".player .lcd-cover").style.visibility = "";
+  document.querySelector(".player .lcd-cover").style.visibility = $("lcd-fav").style.visibility = "";
 }
 /* 从当前 p 走到目标：全程 500ms，按剩余距离缩短（至少 200ms），中途再调用即从当前位置续走 */
 function psAnimate(to) {
@@ -1976,8 +1985,9 @@ function psOpen() {
   sh.hidden = $("ps-dim").hidden = false;
   $("app").classList.add("ps-under");
   psSync();
+  if (typeof Rhythm !== "undefined" && Rhythm.setSheet) Rhythm.setSheet(true);   // 播放页频谱开始取数
   if (fresh) { psMeasure(); psApply(0); }
-  document.querySelector(".player .lcd-cover").style.visibility = "hidden";
+  document.querySelector(".player .lcd-cover").style.visibility = $("lcd-fav").style.visibility = "hidden";   // 封面上的心形跟封面一起藏（12-03 晚）
   psAnimate(1);
 }
 function psClose() {
@@ -1996,29 +2006,47 @@ function bindSheet() {
     ctl.append(b);
   }
   $("ps-fav").onclick = () => $("lcd-fav").click();
-  document.querySelector(".player .lcd").addEventListener("click", (e) => {
-    if (psNarrow.matches && e.target.closest(".lcd-cover, .lcd-lines")) psOpen();
+  /* 点开播放页（12-03 晚用户要求加大范围）：播放条上「随机」键左边整块都算（封面、文字、空白、内边距），心形等按键除外 */
+  $("player").addEventListener("click", (e) => {
+    const t = e.target;
+    // 设备下拉、音量面板、大频谱也挂在 #player 里（fixed 浮层），点它们不算；按键（心形等）也不算
+    if (!psNarrow.matches || t.closest("button, input, label, .devices, .vol-pop, .vu-big")) return;
+    if (t.closest(".player .lcd")) { psOpen(); return; }     // 封面、文字
+    const r = $("player").getBoundingClientRect(), sx = $("btn-shuffle").getBoundingClientRect().left;
+    if (e.clientX >= r.left && e.clientX < sx && e.clientY >= r.top && e.clientY <= r.bottom) psOpen();   // 空白、内边距：必须落在播放条框内
   });
   $("ps-dim").addEventListener("click", psClose);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && PS.open) psClose(); });
   psNarrow.addEventListener("change", () => { if (!psNarrow.matches && !$("ps-sheet").hidden) { PS.open = false; psDone(); } });
   addEventListener("resize", () => { if (!$("ps-sheet").hidden && !PS.raf) { psMeasure(); psApply(PS.p); } });
 
-  /* 往下拖收起：把手或大封面上按住，1:1 跟手；松手时拖过 25% 屏高或速度够快（>0.5px/ms）就收起，否则弹回 */
+  /* 往下拖收起：播放页任何位置按住往下拖都行（12-03 晚用户要求，原来只有把手和封面），1:1 跟手；
+     松手时拖过 25% 屏高或速度够快（>0.5px/ms）就收起，否则弹回。
+     进度条是左右拖动跳转，不参与；按键上按下后没拖动照常是点按，拖动了就吞掉这次点按 */
   const drag = (e) => {
     if (!PS.open && !PS.raf) return;
-    const el = e.currentTarget, y0 = e.clientY, p0 = PS.p, H = innerHeight;
+    if (e.button > 0) return;
+    const el = e.currentTarget;
+    if (el.id === "ps-sheet" && e.target.closest("#ps-grab, #ps-bar")) return;   // 把手有自己的处理；进度条留给跳转
+    const x0 = e.clientX, y0 = e.clientY, p0 = PS.p, H = innerHeight, pid = e.pointerId;
     let moved = false, last = [{ y: y0, t: e.timeStamp }];
-    try { el.setPointerCapture(e.pointerId); } catch (_) { /* 指针已失效时照样跟手 */ }
+    if (el.id === "ps-grab") { try { el.setPointerCapture(pid); } catch (_) { /* 指针已失效时照样跟手 */ } }
     el.onpointermove = (ev) => {
+      if (ev.pointerId !== pid) return;
       const dy = ev.clientY - y0;
-      if (!moved && Math.abs(dy) < 6) return;
-      if (!moved) { moved = true; psStop(); }
+      if (!moved && (Math.abs(dy) < 6 || Math.abs(dy) < Math.abs(ev.clientX - x0))) return;   // 先判定是竖向拖
+      if (!moved) {
+        moved = true; psStop();
+        try { el.setPointerCapture(pid); } catch (_) { /* 忽略 */ }   // 确定是拖动才捕获，免得按键收不到点按
+        PS.dragAt = Date.now();   // 拖动结束后紧跟的那次 click 不当点按（见下面 ps-sheet 的 click 捕获）
+      }
       psApply(Math.max(0, Math.min(1, p0 - dy / H)));
       last.push({ y: ev.clientY, t: ev.timeStamp }); if (last.length > 5) last.shift();
     };
     el.onpointerup = el.onpointercancel = (ev) => {
+      if (ev.pointerId !== pid) return;
       el.onpointermove = el.onpointerup = el.onpointercancel = null;
+      if (moved) PS.dragAt = Date.now();
       if (!moved) { if (el.id === "ps-grab" && ev.type === "pointerup") psClose(); return; }
       const a = last[0], b = last[last.length - 1];
       const v = b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0;
@@ -2028,7 +2056,8 @@ function bindSheet() {
     };
   };
   $("ps-grab").addEventListener("pointerdown", drag);
-  $("ps-art").addEventListener("pointerdown", drag);
+  $("ps-sheet").addEventListener("pointerdown", drag);
+  $("ps-sheet").addEventListener("click", (c) => { if (PS.dragAt && Date.now() - PS.dragAt < 500) { PS.dragAt = 0; c.stopPropagation(); c.preventDefault(); } }, true);
 
   /* 进度条：左右拖动跳转，松手才发命令（停着的设备只改记住的位置），与播放条进度条同一规则 */
   const bar = $("ps-bar");
@@ -2041,7 +2070,7 @@ function bindSheet() {
       $("ps-fill").style.width = ratio(ev) * 100 + "%";
       $("ps-cur").textContent = fmtTime(t); $("ps-left").textContent = "-" + fmtTime(dur - t);
     };
-    bar.setPointerCapture(e.pointerId);
+    try { bar.setPointerCapture(e.pointerId); } catch (_) { /* 指针已失效时照样跟手 */ }
     bar.classList.add("drag"); S.seeking = true; show(e);
     bar.onpointermove = show;
     bar.onpointerup = bar.onpointercancel = (ev) => {
@@ -2076,6 +2105,7 @@ async function start() {
     const playing = st.mode === "play";
     return { pos: Number(st.time || 0) + (playing ? (Date.now() - S.polledAt) / 1000 : 0), playing };
   }, $("vu-big-cv"));
+  if (Rhythm.attachSheet) Rhythm.attachSheet($("ps-vu-cv"));
   syncRhythmDelay();
   fitPlayer();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
