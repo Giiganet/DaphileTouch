@@ -21,7 +21,7 @@
   function later() { fit(); clearTimeout(t); t = setTimeout(fit, 350); }   // 旋转动画结束后再量一次，取最终尺寸
   fit(); addEventListener("resize", later); addEventListener("orientationchange", later); addEventListener("pageshow", later);
   if (window.visualViewport) visualViewport.addEventListener("resize", later); })();</script>
-<link rel="stylesheet" href="style.css?v=0.7.3">
+<link rel="stylesheet" href="style.css?v=0.7.4">
 </head>
 <body>
 <div class="app" id="app">
@@ -42,6 +42,7 @@
     <div class="sidebar-foot">
       <button class="upd-box" id="upd-box" hidden>
         <svg class="upd-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"/></svg>
+        <svg class="upd-radar" viewBox="0 0 24 24" aria-hidden="true"><circle class="rd-ring" cx="12" cy="12" r="9"/><circle class="rd-ring" cx="12" cy="12" r="5"/><g class="rd-sweep"><path class="rd-fan" d="M12 12L5.64 5.64A9 9 0 0 1 12 3Z"/><path class="rd-arm" d="M12 12V3"/></g><circle class="rd-ping" cx="12" cy="12" r="9"/><circle class="rd-dot" cx="12" cy="12" r="1.3"/></svg>
         <span class="upd-txt"><span class="upd-title" id="upd-title">插件更新已就绪</span><span class="upd-sub" id="upd-sub">点此重启 LMS 安装</span></span>
       </button>
       <!-- CD播放器：LMS 装了 CDplayer 插件才显示（app.js 启动时检测） -->
@@ -365,7 +366,7 @@
   </div>
   <!-- 版本号：菜单最下面一行浅灰小字（tools/build.py 按 id="app-ver" 改版本号） -->
   <div class="set-sep" role="separator"></div>
-  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.3</span></div>
+  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.4</span></div>
 </div>
 
 <!-- 关机后盖住整页：提示按主机电源键开机，开机后自动刷新 -->
@@ -408,9 +409,9 @@
   <div class="ps-vu ps-fade" id="ps-vu" aria-hidden="true"><canvas id="ps-vu-cv"></canvas><span class="vu-na">不可用</span></div>
 </section>
 <div class="toast" id="toast" hidden></div>
-<script src="api.js?v=0.7.3"></script>
-<script src="views.js?v=0.7.3"></script>
-<script src="rhythm.js?v=0.7.3"></script>
-<script src="app.js?v=0.7.3"></script>
+<script src="api.js?v=0.7.4"></script>
+<script src="views.js?v=0.7.4"></script>
+<script src="rhythm.js?v=0.7.4"></script>
+<script src="app.js?v=0.7.4"></script>
 </body>
 </html>

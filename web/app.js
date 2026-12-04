@@ -791,8 +791,7 @@ function bindUpdate() {
     if (Upd.since) return;   // 弹窗开着时已被别处触发
     Upd.since = Date.now();
     $("upd-box").classList.add("busy");
-    $("upd-title").textContent = "正在重启 LMS…";
-    $("upd-sub").textContent = "完成后页面会自动刷新";
+    $("upd-title").textContent = "正在重启…";
     try { await LMS.restartServer(); } catch (_) { /* 重启时连接常被直接断开，属正常 */ }
     Upd.t = setTimeout(checkUpdate, 5000);
   };

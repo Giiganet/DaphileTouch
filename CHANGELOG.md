@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.4] - 2026-12-04
+
+### Changed
+- **Restart card** (`app.js` `bindUpdate`, `index.html` `.upd-radar`, `style.css`): while LMS restarts, the title reads “正在重启…” and `.upd-sub` is hidden (its text is kept for the confirm dialog); the download arrow is replaced by an SVG radar (rings, rotating sweep with a fan trail, ripple `rd-ping`), 1.8 s per turn, `var(--accent)` only. Under Reduce Motion the ripple is off and the sweep takes 4 s.
+
+### Fixed
+- **Spectrum dark for ~2 s every few seconds on slow devices** (`rhythm.js` `fill`): the next segment was only requested when 3 s of the current one remained; read + decode + FFT on a phone can take longer. Prefetch now starts at `min(LEAD = 7 s, 0.75 × segment length)`.
+
 ## [0.7.3] - 2026-12-04
 
 ### Added

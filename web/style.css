@@ -540,7 +540,22 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
 .upd-title { font-size: 12px; font-weight: 600; line-height: 1.3; }
 .upd-sub { font-size: 11px; line-height: 1.3; color: var(--text2); word-break: break-word; }
 .upd-box.busy { cursor: default; background: var(--hover); }
-.upd-box.busy .upd-ico { animation: upd-spin 1s linear infinite; }
+.upd-box.busy .upd-ico, .upd-box.busy .upd-sub { display: none; }
+/* 重启中：雷达扫描（扫描臂 + 扇形余辉 + 向外扩散的回波） */
+.upd-radar { display: none; width: 20px; height: 20px; flex: none; overflow: visible; }
+.upd-box.busy .upd-radar { display: block; }
+.upd-radar .rd-ring { fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: .35; }
+.upd-radar .rd-fan { fill: var(--accent); opacity: .28; }
+.upd-radar .rd-arm { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
+.upd-radar .rd-dot { fill: var(--accent); }
+.upd-radar .rd-ping { fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: 0; }
+.upd-box.busy .rd-sweep { transform-origin: 12px 12px; animation: upd-spin 1.8s linear infinite; }
+.upd-box.busy .rd-ping { transform-origin: 12px 12px; animation: rd-ping 1.8s ease-out infinite; }
+@keyframes rd-ping { from { transform: scale(.15); opacity: .9; } to { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .upd-box.busy .rd-ping { animation: none; }
+  .upd-box.busy .rd-sweep { animation-duration: 4s; }
+}
 @keyframes upd-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes upd-spin { to { transform: rotate(360deg); } }
 /* 版本号：齿轮菜单最下面一行浅灰小字，不可点 */

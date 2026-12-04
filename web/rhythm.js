@@ -5,6 +5,7 @@
 const Rhythm = (() => {
   const KEY = "daphile.vu";
   const SPAN = 8;          // 每段秒数
+  const LEAD = 7;          // 当前段剩不足这么多秒就预读下一段（手机读取 + 解码 + FFT 可能超过 3 秒，3 秒时每段交接处会断档）
   const FPS = 30;          // 每秒频谱帧数
   const NB = 40;           // 频段（细柱）数
   const FMIN = 50, FMAX = 16000;
@@ -347,11 +348,12 @@ const Rhythm = (() => {
     }
   }
 
-  /* 当前段快放完（剩不到 3 秒）时预读下一段，接在后面，不断档 */
+  /* 当前段快放完时预读下一段，接在后面，不断档。提前量取 LEAD 与段长 3/4 的较小值（高码率时一段只有 2–3 秒）。
+     原来剩 3 秒才读：手机上读取 + 解码 + FFT 超过 3 秒，每段交接处熄灯约 2 秒（12-04 用户反馈「亮几秒停 2 秒」） */
   async function fill(pos) {
     if (busy || !trk || Date.now() < failUntil) return;
     const cur = segs.find((s) => pos >= s.t0 && pos < s.t1);
-    if (cur && (cur.t1 - pos > 3 || segs.some((s) => s.t0 <= cur.t1 + 0.1 && s.t1 > cur.t1 + 1))) return;
+    if (cur && (cur.t1 - pos > Math.min(LEAD, (cur.t1 - cur.t0) * 0.75) || segs.some((s) => s.t0 <= cur.t1 + 0.1 && s.t1 > cur.t1 + 1))) return;
     busy = true;
     const t = trk;
     const at0 = cur ? cur.t1 : pos;
