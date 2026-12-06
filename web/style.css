@@ -699,10 +699,12 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
 
 /* ---------- 手机窄屏（≤500px，12-02 用户定：覆盖所有 iPhone，iPad 分屏仍按平板）：底部 4 个 Tab 骨架（12-02 第 2 步，无动画） ----------
    单列；边栏隐藏；选曲窗口改成占满内容区的整页（不滑入、不能拖宽，靠 Tab 切换）；播放条暂留原样，坐到 Tab 栏上方 */
-.tabbar, .tab-blank, .cur-dev-btn, .more-btn { display: none; }
+.tabbar, .tab-blank, .cur-dev-btn, .more-btn, .tap-hud { display: none; }
 .ps-sheet, .ps-dim { display: none; }
 .fav-seg { display: none; }   /* 「我的喜爱」三段切换只在窄屏的喜爱 Tab 出现 */   /* 手机播放页只在窄屏出现 */
 @keyframes tab-fade-out { to { opacity: 0; } }
+@keyframes tap-hud { 0% { opacity: 0; transform: scale(.82); } 14% { opacity: 1; transform: scale(1); } 62% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.04); } }
+@keyframes tap-hud-fade { 0%, 100% { opacity: 0; } 14%, 62% { opacity: 1; } }
 .cur-table .q-alb { display: none; }   /* 专辑名第二行：只在手机窄屏显示 */
 .cur-table .cv-mark { display: none; }   /* 封面上的播放 / 暂停标记：只在手机窄屏显示（宽屏在序号列） */
 @media (max-width: 500px) {
@@ -711,10 +713,10 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar, .queue, .picker-resize, #btn-pick-close { display: none !important; }
   .main, .app.picker-open .main { padding-left: 0; transition: none; }
-  .main { padding-bottom: calc(var(--tab-h) + 96px + env(safe-area-inset-bottom, 0px)); }
+  .main { padding-bottom: calc(var(--tab-h) + 80px + env(safe-area-inset-bottom, 0px)); }   /* 80 = 播放条离 Tab 8 + 高 64 + 与列表间隔 8（12-06 用户要求，原 96 → 间隔 24） */
   .picker {
     left: 0; right: 0; width: auto; animation: none; border-right: 0;
-    bottom: calc(var(--tab-h) + 96px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--tab-h) + 80px + env(safe-area-inset-bottom, 0px));
   }
   .player, .app.queue-open .player {
     left: 8px; right: 8px;
@@ -789,7 +791,7 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   /* 资料库图标用用户给的 SVG（Desktop/Libra_svg.svg，12-03）：各段线宽写在 path 属性上，比从 .ico 继承的线宽优先，不用另写规则 */
   .tab-blank {
     display: block; position: fixed; z-index: 15; top: 0; left: 0; right: 0;
-    bottom: calc(var(--tab-h) + 96px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--tab-h) + 80px + env(safe-area-inset-bottom, 0px));
     background: var(--bg); padding-top: env(safe-area-inset-top, 0px);
   }
   .tab-blank[hidden] { display: none; }
@@ -867,7 +869,8 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .cur-table .cv-mark .qmark { width: 14px; height: 14px; fill: currentColor; }
   .tracks.cur-table td.cv .cv-box .ph, .tracks.cur-table td.cv .cv-box .ph.fmt { color: transparent; }   /* 没封面时的「MP3」等格式字被标记压住会显得乱，正在播放那首藏掉 */
   /* 播放条外框：胶囊改为圆角矩形（与线框图迷你条一致，圆角 16） */
-  .player { border-radius: 16px; }
+  .player { border-radius: 16px; background: var(--chip-bg); }   /* 12-06 用户要求底色与 Tab 栏同灰，比列表突出 */
+  .player > .transport .icon-btn:active { background: var(--track); }   /* --hover 与 --chip-bg 几乎同色，按下看不出 */
   /* 播放条（12-03）：去掉「上一首」，腾出位置给封面 + 曲名（上）+ 专辑（下，小字）；第二行只显示专辑 */
   .player #btn-prev, .player #btn-repeat { display: none; }   /* 12-03 再去掉「循环」，给专辑腾宽度 */
   .player .lcd-sub .ls-art { display: none; }
@@ -922,10 +925,10 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .ps-lines { flex: 1; min-width: 0; }
   .ps-title { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ps-sub { margin-top: 2px; font-size: 16px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ps-fav { width: 40px; height: 40px; }
+  .ps-ctl .ps-fav { width: 52px; height: 52px; border-radius: 26px; }
   /* 12-03 晚用户要求稍加大：原来写的 26px 被后面的通用 .fav-btn svg（17px）盖掉，实际一直是 17px；加 .ps-sheet 提高优先级，定为 24px */
   .ps-sheet .ps-fav svg { width: 24px; height: 24px; stroke-width: 1.8; }
-  .ps-fav[hidden] { display: none; }
+  .ps-ctl .ps-fav[hidden] { display: inline-flex; visibility: hidden; }   /* 不能喜爱的曲目（CD 等）留出空位，其余按键不挪动 */
   .ps-time { flex: none; width: 100%; margin-top: 22px; }
   .ps-bar { position: relative; height: 22px; display: flex; align-items: center; }
   .ps-bar::before { content: ""; position: absolute; left: 0; right: 0; height: 5px; border-radius: 3px; background: var(--track); }
@@ -937,9 +940,9 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .ps-ctl .icon-btn svg { width: 30px; height: 30px; }
   .ps-ctl .ps-play { width: 76px; height: 76px; border-radius: 38px; }
   .ps-ctl .ps-play svg { width: 46px; height: 46px; }
-  .ps-ctl .ps-shuffle svg, .ps-ctl .ps-repeat svg { width: 24px; height: 24px; }
-  .ps-ctl .ps-shuffle:not(.on), .ps-ctl .ps-repeat:not(.on) { color: var(--text3); }
-  .ps-ctl .ps-shuffle.on, .ps-ctl .ps-repeat.on { color: var(--accent); }
+  .ps-ctl .ps-repeat svg { width: 24px; height: 24px; }
+  .ps-ctl .ps-repeat:not(.on) { color: var(--text3); }
+  .ps-ctl .ps-repeat.on { color: var(--accent); }
   .ps-play .ic-pause, .ps-play.playing .ic-play { display: none; }
   .ps-play.playing .ic-pause { display: block; }
   .ps-ctl .badge-one::after { font-size: 9px; }
@@ -989,8 +992,20 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   }
   #player .lcd-time > span, #player .lcd-time .vu, #player .lcd-time .vu-na { display: none; }
   #player .lcd-time > .bar { display: block; visibility: visible; height: 3px; }
-  #player .bar::after { top: 0; height: 3px; border-radius: 1.5px; }
+  #player .bar::after { top: 0; height: 3px; border-radius: 1.5px; background: var(--track); }   /* --line 在浅色下与播放条底色相同 */
   #player .bar-fill { height: 3px; border-radius: 1.5px; background: var(--accent); }
+  /* 按键回显（12-06 用户要求）：点播放条的随机 / 播放暂停 / 下一首，屏幕正中闪一下同样的图标，约 0.6 秒淡出；不挡点按 */
+  :root { --hud-bg: rgba(0, 0, 0, .1); }   /* 12-06 用户要求：圆形、10% 半透明黑底；图标用正文色，深浅两套都看得清 */
+  .tap-hud {
+    display: flex; position: fixed; z-index: 55; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+    align-items: center; justify-content: center; border-radius: 50%; background: var(--hud-bg); color: var(--text);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; opacity: 0;
+  }
+  .tap-hud.show { animation: tap-hud .6s ease-out both; }
+  .tap-hud svg { width: 48px; height: 48px; }
+  .tap-hud.on { color: var(--accent); }   /* 随机：打开显示蓝色，关掉显示正文色加一道斜杠 */
+  .tap-hud.off::after { content: ""; position: absolute; width: 3px; height: 60px; border-radius: 2px; background: currentColor; transform: rotate(-45deg); }
+  @media (prefers-reduced-motion: reduce) { .tap-hud.show { animation-name: tap-hud-fade; } }
 }
 
 /* 专辑目录：曲目表下面若还有子目录（如 CD1、Scans），隔开一点 */

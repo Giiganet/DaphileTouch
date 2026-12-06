@@ -41,6 +41,18 @@ function toast(msg) {
   toast._t = setTimeout(() => (t.hidden = true), 2200);
 }
 
+/* 手机按键回显：b 是按下前的按键。播放键按下前在放 → 显示暂停图形，否则显示播放；随机按下前开着 → 显示「关」（斜杠） */
+function tapHud(b) {
+  const h = $("tap-hud");
+  const svg = b.id === "btn-play" ? b.querySelector(b.classList.contains("playing") ? ".ic-pause" : ".ic-play") : b.querySelector("svg");
+  const shuf = b.id === "btn-shuffle", was = b.classList.contains("on");
+  h.innerHTML = svg ? svg.outerHTML : "";
+  h.classList.toggle("on", shuf && !was);
+  h.classList.toggle("off", shuf && was);
+  h.classList.remove("show"); void h.offsetWidth; h.classList.add("show");   // 连按时从头再闪
+  h.onanimationend = () => h.classList.remove("show");
+}
+
 /* 执行命令后立刻刷新一次状态；命令返回前发出的轮询结果作废（见 poll） */
 async function act(fn, errMsg = "操作失败") {
   try { await fn(); } catch (e) { toast(errMsg + "：" + e.message); }
@@ -1035,6 +1047,11 @@ function bindPlayer() {
   $("btn-next").onclick = () => act(LMS.next);
   $("btn-shuffle").onclick = () => act(() => LMS.shuffle(Number(S.st?.["playlist shuffle"]) > 0 ? 0 : 1));
   $("btn-repeat").onclick = () => act(() => LMS.repeat((Number(S.st?.["playlist repeat"]) + 1) % 3));
+  // 捕获阶段：在按键自己的 onclick 改图标之前读状态。只在手机窄屏；播放页开着时不显示（播放页按键也是转点这里）
+  $("player").addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("#btn-shuffle, #btn-play, #btn-next");
+    if (b && !b.disabled && psNarrow.matches && $("ps-sheet").hidden) tapHud(b);
+  }, true);
   bindTheme();
   // iOS Safari 只有页面上挂了 touchstart 监听时，手指按住才会触发 :active（行被点时的加深底色）
   document.addEventListener("touchstart", () => {}, { passive: true });
@@ -1902,7 +1919,7 @@ function psSync() {
   pf.hidden = lf.hidden; pf.disabled = lf.disabled;
   pf.classList.toggle("on", lf.classList.contains("on"));
   pf.setAttribute("aria-label", lf.getAttribute("aria-label") || "加入喜爱");
-  for (const b of $("ps-ctl").children) {
+  for (const b of $("ps-ctl").querySelectorAll("[data-src]")) {
     const o = $(b.dataset.src);
     for (const c of ["on", "badge-one", "playing"]) b.classList.toggle(c, o.classList.contains(c));
     b.disabled = o.disabled;
@@ -1996,9 +2013,9 @@ function psClose() {
 }
 S.psOpen = psOpen; S.psClose = psClose;
 function bindSheet() {
-  /* 5 个控制键：从播放条原按键复制图形，点击时转去点原按键 */
+  /* 心形（HTML 里已在最左，12-06 用户要求替掉随机）+ 4 个控制键：从播放条原按键复制图形，点击时转去点原按键 */
   const ctl = $("ps-ctl");
-  for (const n of ["shuffle", "prev", "play", "next", "repeat"]) {
+  for (const n of ["prev", "play", "next", "repeat"]) {
     const o = $("btn-" + n), b = document.createElement("button");
     b.className = "icon-btn ps-" + n; b.dataset.src = o.id; b.innerHTML = o.innerHTML;
     b.onclick = () => { o.click(); setTimeout(psSync, 0); };

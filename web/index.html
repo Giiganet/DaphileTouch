@@ -21,7 +21,7 @@
   function later() { fit(); clearTimeout(t); t = setTimeout(fit, 350); }   // 旋转动画结束后再量一次，取最终尺寸
   fit(); addEventListener("resize", later); addEventListener("orientationchange", later); addEventListener("pageshow", later);
   if (window.visualViewport) visualViewport.addEventListener("resize", later); })();</script>
-<link rel="stylesheet" href="style.css?v=0.7.4">
+<link rel="stylesheet" href="style.css?v=0.7.5">
 </head>
 <body>
 <div class="app" id="app">
@@ -366,7 +366,7 @@
   </div>
   <!-- 版本号：菜单最下面一行浅灰小字（tools/build.py 按 id="app-ver" 改版本号） -->
   <div class="set-sep" role="separator"></div>
-  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.4</span></div>
+  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.5</span></div>
 </div>
 
 <!-- 关机后盖住整页：提示按主机电源键开机，开机后自动刷新 -->
@@ -398,20 +398,20 @@
       <div class="ps-title" id="ps-title"></div>
       <div class="ps-sub" id="ps-sub"></div>
     </div>
-    <button class="fav-btn ps-fav" id="ps-fav" aria-label="加入喜爱" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C6.9 16.4 3.6 13.4 3.6 9.5 3.6 7 5.5 5.1 8 5.1c1.6 0 3.1.8 4 2.1.9-1.3 2.4-2.1 4-2.1 2.5 0 4.4 1.9 4.4 4.4 0 3.9-3.3 6.9-8.4 10.7z"/></svg></button>
   </div>
   <div class="ps-time ps-fade">
     <div class="ps-bar" id="ps-bar"><div class="ps-fill" id="ps-fill"></div></div>
     <div class="ps-nums"><span id="ps-cur">0:00</span><span id="ps-left">-0:00</span></div>
   </div>
-  <div class="ps-ctl ps-fade" id="ps-ctl"></div>
+  <div class="ps-ctl ps-fade" id="ps-ctl"><button class="fav-btn ps-fav" id="ps-fav" aria-label="加入喜爱" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C6.9 16.4 3.6 13.4 3.6 9.5 3.6 7 5.5 5.1 8 5.1c1.6 0 3.1.8 4 2.1.9-1.3 2.4-2.1 4-2.1 2.5 0 4.4 1.9 4.4 4.4 0 3.9-3.3 6.9-8.4 10.7z"/></svg></button></div>
   <!-- 频谱（12-03 晚用户要求）：按键下面，LED 梯格样式，与大频谱同一画法；格式不支持时显示「不可用」 -->
   <div class="ps-vu ps-fade" id="ps-vu" aria-hidden="true"><canvas id="ps-vu-cv"></canvas><span class="vu-na">不可用</span></div>
 </section>
 <div class="toast" id="toast" hidden></div>
-<script src="api.js?v=0.7.4"></script>
-<script src="views.js?v=0.7.4"></script>
-<script src="rhythm.js?v=0.7.4"></script>
-<script src="app.js?v=0.7.4"></script>
+<div class="tap-hud" id="tap-hud" aria-hidden="true"></div>
+<script src="api.js?v=0.7.5"></script>
+<script src="views.js?v=0.7.5"></script>
+<script src="rhythm.js?v=0.7.5"></script>
+<script src="app.js?v=0.7.5"></script>
 </body>
 </html>

@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.5] - 2026-12-06
+
+### Added
+- **Tap feedback on the phone player bar** (`app.js` `tapHud`, `index.html` `#tap-hud`, `style.css` `.tap-hud`): shuffle, play / pause and next flash a copy of the button's own SVG in a 96 px circle in the middle of the screen (`--hud-bg` = 10 % black, 0.6 s `tap-hud`; `tap-hud-fade` under Reduce Motion). The listener runs in the capture phase on `#player`, so it reads the state before the button changes it: play shows `.ic-pause` while playing and `.ic-play` otherwise; shuffle turning on is `.on` (`var(--accent)`), turning off is `.off` (a slash). Only at ≤ 500 px and while the player page is closed; `pointer-events: none`.
+
+### Changed
+- Phone player bar background is `var(--chip-bg)` (the Tab bar grey); the progress track uses `--track` and the pressed button `--track`, since `--line` / `--hover` vanish on the grey.
+- Phone list bottom padding, `.picker` and `.tab-blank` bottom: `var(--tab-h) + 96px` → `+ 80px` (8 px between the last row and the player bar).
+- Phone player page: shuffle removed from `#ps-ctl` (`bindSheet` copies prev / play / next / repeat); `#ps-fav` moved from `.ps-meta` to the start of `#ps-ctl` (52 px round, keeps its place while hidden); `psSync` only syncs `[data-src]` buttons.
+
 ## [0.7.4] - 2026-12-04
 
 ### Changed
