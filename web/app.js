@@ -850,7 +850,9 @@ function bindReorder() {
   function tick() {
     if (!drag) return;
     const r = box.getBoundingClientRect();
-    const v = lastY < r.top + EDGE ? -(r.top + EDGE - lastY) / 4 : lastY > r.bottom - EDGE ? (lastY - (r.bottom - EDGE)) / 4 : 0;
+    // 窄屏列表铺到 Tab 条下面：下边缘按播放条上沿算
+    const bot = matchMedia("(max-width: 500px)").matches ? Math.min(r.bottom, $("player").getBoundingClientRect().top) : r.bottom;
+    const v = lastY < r.top + EDGE ? -(r.top + EDGE - lastY) / 4 : lastY > bot - EDGE ? (lastY - (bot - EDGE)) / 4 : 0;
     if (v) { box.scrollTop += Math.max(-20, Math.min(20, v)); follow(); }
     raf = requestAnimationFrame(tick);
   }

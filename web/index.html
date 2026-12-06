@@ -21,7 +21,7 @@
   function later() { fit(); clearTimeout(t); t = setTimeout(fit, 350); }   // 旋转动画结束后再量一次，取最终尺寸
   fit(); addEventListener("resize", later); addEventListener("orientationchange", later); addEventListener("pageshow", later);
   if (window.visualViewport) visualViewport.addEventListener("resize", later); })();</script>
-<link rel="stylesheet" href="style.css?v=0.7.6">
+<link rel="stylesheet" href="style.css?v=0.7.7">
 </head>
 <body>
 <div class="app" id="app">
@@ -366,7 +366,7 @@
   </div>
   <!-- 版本号：菜单最下面一行浅灰小字（tools/build.py 按 id="app-ver" 改版本号） -->
   <div class="set-sep" role="separator"></div>
-  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.6</span></div>
+  <div class="set-ver">DaphileTouch <span class="app-ver" id="app-ver" aria-label="版本">v0.7.7</span></div>
 </div>
 
 <!-- 关机后盖住整页：提示按主机电源键开机，开机后自动刷新 -->
@@ -409,9 +409,9 @@
 </section>
 <div class="toast" id="toast" hidden></div>
 <div class="tap-hud" id="tap-hud" aria-hidden="true"></div>
-<script src="api.js?v=0.7.6"></script>
-<script src="views.js?v=0.7.6"></script>
-<script src="rhythm.js?v=0.7.6"></script>
-<script src="app.js?v=0.7.6"></script>
+<script src="api.js?v=0.7.7"></script>
+<script src="views.js?v=0.7.7"></script>
+<script src="rhythm.js?v=0.7.7"></script>
+<script src="app.js?v=0.7.7"></script>
 </body>
 </html>

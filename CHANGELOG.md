@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.7] - 2026-12-06
+
+### Changed
+- Phone lists run on behind the player bar and the Tab bar (`style.css` `--dock-h`): `.main` has no bottom padding and `.picker` reaches `bottom: 0`; `#cur-list`, `.picker-body` and `.pick-list` add `--dock-h` to their bottom padding and `scroll-padding-bottom`, so the last row still stops above the player bar. Dragging to reorder Now Playing auto-scrolls from the player bar's top edge (`app.js` `bindReorder`).
+- Phone player bar: no shadow in dark mode (`--pbar-sh: none`); the progress track `#player .bar::after` is transparent; the play triangle is shifted 0.75 px instead of 1.5 px, which puts its centroid on the circle's centre.
+- Phone tap feedback `.tap-hud`: `top: 40%` instead of 50 %; the `tap-hud` keyframes are now an immediate show and a 0.5 s fade (`ease-in`), no scaling, so the separate `tap-hud-fade` for Reduce Motion is removed.
+
 ## [0.7.6] - 2026-12-06
 
 ### Added
