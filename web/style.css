@@ -708,8 +708,8 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
 .cur-table .q-alb { display: none; }   /* 专辑名第二行：只在手机窄屏显示 */
 .cur-table .cv-mark { display: none; }   /* 封面上的播放 / 暂停标记：只在手机窄屏显示（宽屏在序号列） */
 @media (max-width: 500px) {
-  :root { --side-w: 0px; --tab-h: 70px; --pw: 100vw; --tab-pill-bg: #1c1c1e; }   /* Tab 选中胶囊：黑色（12-03 用户要求，原深蓝） */
-  :root[data-theme="dark"] { --tab-pill-bg: #000; }   /* 深色：底条是 #3a3a3c 深灰，纯黑胶囊仍分得清 */
+  :root { --side-w: 0px; --tab-h: 70px; --pw: 100vw; --tab-pill-bg: #d1d1d6; }   /* Tab 选中胶囊：比底条 #e5e5ea 深一档的浅灰（12-06 用户定，原黑色 #1c1c1e） */
+  :root[data-theme="dark"] { --tab-pill-bg: #2c2c2e; }   /* 深色：比底条 #3a3a3c 深一档（原纯黑） */
   .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar, .queue, .picker-resize, #btn-pick-close { display: none !important; }
   .main, .app.picker-open .main { padding-left: 0; transition: none; }
@@ -740,7 +740,7 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
     width: 22px; height: 22px; flex: none;
     fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
   }
-  .tab-item.active { flex: 0 0 104px; color: #fff; font-weight: 600; }
+  .tab-item.active { flex: 0 0 104px; color: var(--text); font-weight: 600; }   /* 胶囊改浅灰后，选中项用正文色 */
   /* 选中胶囊（12-03 动效）：4 个 Tab 共用一块深蓝底，由 views.js 定位到选中项下面；切换时滑过去、途中拉长、高度略缩。
      各项本身不带底色，放在胶囊上面一层 */
   .tab-item { position: relative; z-index: 1; transition: color .2s ease; }
@@ -781,7 +781,12 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .lib-recent .empty { grid-column: 1 / -1; }
   .tab-item.active[data-tab=fav] { flex-basis: 124px; }
   .tab-item.active > span { display: inline; }
-  .tab-item.active .ico { stroke-width: 2; }
+  .tab-item.active .ico { stroke-width: 2; fill: currentColor; }   /* 选中图标实心（12-06 用户要求） */
+  /* 实心后主页的横线、资料库的分层线会被填没：用胶囊底色描出来 */
+  .tab-item.active[data-tab=home] .ico path:nth-child(2), .tab-item.active .ico-lib path { stroke: var(--tab-pill-bg); }
+  /* 搜索选中时实心镜片左上一道短圆弧（镜片反光，12-06 用户要求，见 bar-mock5 A）；未选中的空心图标不画 */
+  .tab-item .ico .ico-arc { display: none; }
+  .tab-item.active .ico .ico-arc { display: inline; fill: none; stroke: var(--tab-pill-bg); stroke-width: 1.6; }
   /* 加歌后「主页」Tab 的变动标记（12-03 用户要求）：图标右上角红点，外圈用底条色隔开；进主页后 views.js 摘掉 has-new */
   .tab-item.has-new::after {
     content: ""; position: absolute; top: 10px; left: calc(50% + 6px);
@@ -808,6 +813,13 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   :root[data-theme="dark"] .set-off-row .ts-knob { transform: translateX(20px); }
   .set-off-row .theme-switch:active .ts-knob { width: 24px; }
   :root[data-theme="dark"] .set-off-row .theme-switch:active .ts-knob { transform: translateX(16px); }
+  /* 插件更新提示（12-06 用户要求）：views.js placeGear 把 #upd-box 搬到齿轮菜单最下面、版本号下方；
+     行高、字号同菜单项，图标对齐菜单图标列，保留浅蓝底 */
+  .set-pop .upd-box { gap: 12px; min-height: 48px; margin: 4px 0 0; padding: 6px 10px; }
+  .set-pop .upd-ico, .set-pop .upd-radar { width: 22px; height: 22px; margin: 0 1px; }
+  .set-pop .upd-title { font-size: 14px; }
+  .set-pop .upd-sub { font-size: 11.5px; line-height: 1.35; }
+  .set-pop:not(.pop-in) .upd-box { animation: none; }   /* 菜单展开动画结束摘掉 .pop-in 时，别让 upd-in 再滑一次 */
   /* 当前播放标题栏（12-03 用户定）：左上齿轮 | 中间设备名 ⌄（点开下拉选设备）| 右上「存为列表」（只留图标）+ 清空。
      「当前播放设备」字样和「N 首」放不下，先不显示 */
   #main > .topbar > .view-title, .cur-count, .cur-adding { display: none !important; }
@@ -869,7 +881,18 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .cur-table .cv-mark .qmark { width: 14px; height: 14px; fill: currentColor; }
   .tracks.cur-table td.cv .cv-box .ph, .tracks.cur-table td.cv .cv-box .ph.fmt { color: transparent; }   /* 没封面时的「MP3」等格式字被标记压住会显得乱，正在播放那首藏掉 */
   /* 播放条外框：胶囊改为圆角矩形（与线框图迷你条一致，圆角 16） */
-  .player { border-radius: 16px; background: var(--chip-bg); }   /* 12-06 用户要求底色与 Tab 栏同灰，比列表突出 */
+  /* 播放条底色（12-06 用户定，见 bar-mock4）：浅色纯白、深色毛玻璃；去掉 1px 边框，改双层阴影加强悬浮感。
+     毛玻璃画在 ::before 上：直接给 .player 加 backdrop-filter，里面 fixed 的设备下拉会改以播放条为定位基准 */
+  :root { --pbar-bg: #fff; --pbar-sh: 0 6px 16px rgba(0, 0, 0, .18), 0 18px 44px rgba(0, 0, 0, .34); --play-circle: #1d1d1f; --play-sym: #fff; }
+  :root[data-theme="dark"] { --pbar-bg: rgba(58, 58, 60, .78); --pbar-sh: 0 6px 16px rgba(0, 0, 0, .6), 0 20px 48px rgba(0, 0, 0, .85); --play-circle: #f5f5f7; --play-sym: #1d1d1f; }
+  .player { border-radius: 16px; background: transparent; border: 0; box-shadow: var(--pbar-sh); }
+  .player::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--pbar-bg); pointer-events: none; }
+  :root[data-theme="dark"] .player::before { -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+  /* 播放 / 暂停键：38px 圆底（浅色黑圆白符号，深色白圆黑符号），符号缩到 18px；三角右移 1.5px 才显得居中 */
+  .player #btn-play { position: relative; z-index: 0; color: var(--play-sym); }
+  .player #btn-play::before { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: var(--play-circle); z-index: -1; }
+  .player #btn-play svg { width: 18px; height: 18px; }
+  .player #btn-play .ic-play { transform: translateX(1.5px); }
   .player > .transport .icon-btn:active { background: var(--track); }   /* --hover 与 --chip-bg 几乎同色，按下看不出 */
   /* 播放条（12-03）：去掉「上一首」，腾出位置给封面 + 曲名（上）+ 专辑（下，小字）；第二行只显示专辑 */
   .player #btn-prev, .player #btn-repeat { display: none; }   /* 12-03 再去掉「循环」，给专辑腾宽度 */

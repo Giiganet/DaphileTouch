@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.6] - 2026-12-06
+
+### Added
+- **Plugin update card on the phone** (`views.js` `placeGear`, `style.css` `.set-pop .upd-box`): at ≤ 500 px `#upd-box` is moved to the end of `#set-pop`, below the version number, and moved back to the start of `.sidebar-foot` on wider windows. The sidebar is hidden in the phone layout, so the card was not visible there before. The pop-in animation is off while the menu is closed (`.set-pop:not(.pop-in) .upd-box`).
+
+### Changed
+- Phone player bar: the background is drawn on `.player::before` (`z-index: -1`, `border-radius: inherit`; `.player` itself is transparent) so the device menu inside, which is `position: fixed`, keeps the viewport as its containing block. `--pbar-bg` is `#fff` in light mode and `rgba(58,58,60,.78)` with `backdrop-filter: blur(20px) saturate(180%)` in dark mode. The 1 px border is gone; the shadow is `--pbar-sh` (light `0 6px 16px rgba(0,0,0,.18), 0 18px 44px rgba(0,0,0,.34)`, dark `.6` / `.85`).
+- Phone play / pause button: 38 px circle on `#btn-play::before` (`--play-circle` / `--play-sym`: `#1d1d1f` / `#fff` in light mode, `#f5f5f7` / `#1d1d1f` in dark mode); symbol 18 px, the play triangle shifted 1.5 px right.
+- Phone Tab bar: selected capsule `--tab-pill-bg` (`#d1d1d6` light, `#2c2c2e` dark, was `#1c1c1e` / `#000`); selected item uses `var(--text)` and a filled icon (`fill: currentColor`), with the Home bar and Library lines stroked in the capsule colour. The search icon has a `path.ico-arc` (`index.html`) that is shown only when the tab is selected.
+
 ## [0.7.5] - 2026-12-06
 
 ### Added

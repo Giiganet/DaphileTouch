@@ -2307,6 +2307,10 @@ const Views = (() => {
         const sw = document.getElementById("btn-theme"), offRow = document.getElementById("set-off-row");
         if (narrow.matches) { if (sw && offRow && sw.parentNode !== offRow) offRow.append(sw); }
         else if (gear && sw && gear.nextElementSibling !== sw) gear.after(sw);
+        // 插件更新提示：窄屏侧栏隐藏，搬到齿轮菜单最下面、版本号下方（12-06 用户要求）；宽屏回到边栏底部最上面
+        const upd = document.getElementById("upd-box"), pop = document.getElementById("set-pop"), foot = document.querySelector(".sidebar-foot");
+        if (narrow.matches) { if (upd && pop && pop.lastElementChild !== upd) pop.append(upd); }
+        else if (upd && foot && foot.firstElementChild !== upd) foot.prepend(upd);
       };
       if (narrow.addEventListener) narrow.addEventListener("change", placeGear); else narrow.addListener(placeGear);
       placeGear();
