@@ -703,7 +703,10 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
 .ps-sheet, .ps-dim { display: none; }
 .fav-seg { display: none; }   /* 「我的喜爱」三段切换只在窄屏的喜爱 Tab 出现 */   /* 手机播放页只在窄屏出现 */
 @keyframes tab-fade-out { to { opacity: 0; } }
-@keyframes tap-hud { from { opacity: 1; } to { opacity: 0; } }   /* 立即出现、0.5 秒渐出（12-06 晚用户要求）；没有位移缩放，减弱动态效果时不用另换 */
+@keyframes tap-hud { from { opacity: 1; } to { opacity: 0; } }
+/* 加歌提示（12-07 用户选小样 B 弹簧）：主页图标先压扁、跳起拉长、落地回弹；蓝点从 0 弹出 */
+@keyframes tab-bounce { 0% { transform: none; } 15% { transform: scale(1.12, .86); } 40% { transform: translateY(-8px) scale(.92, 1.1); } 65% { transform: scale(1.08, .92); } 82% { transform: translateY(-1px); } 100% { transform: none; } }
+@keyframes dot-pop { 0% { transform: scale(0); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }   /* 立即出现、0.5 秒渐出（12-06 晚用户要求）；没有位移缩放，减弱动态效果时不用另换 */
 .cur-table .q-alb { display: none; }   /* 专辑名第二行：只在手机窄屏显示 */
 .cur-table .cv-mark { display: none; }   /* 封面上的播放 / 暂停标记：只在手机窄屏显示（宽屏在序号列） */
 @media (max-width: 500px) {
@@ -794,12 +797,16 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   /* 搜索选中时实心镜片左上一道短圆弧（镜片反光，12-06 用户要求，见 bar-mock5 A）；未选中的空心图标不画 */
   .tab-item .ico .ico-arc { display: none; }
   .tab-item.active .ico .ico-arc { display: inline; fill: none; stroke: var(--tab-pill-bg); stroke-width: 1.6; }
-  /* 加歌后「主页」Tab 的变动标记（12-03 用户要求）：图标右上角红点，外圈用底条色隔开；进主页后 views.js 摘掉 has-new */
+  /* 加歌后「主页」Tab 的变动标记（12-03 用户要求；12-07 红点改蓝点 --accent）：图标右上角小点，外圈用底条色隔开；进主页后 views.js 摘掉 has-new */
   .tab-item.has-new::after {
     content: ""; position: absolute; top: 10px; left: calc(50% + 6px);
     width: 8px; height: 8px; border-radius: 50%;
-    background: var(--danger); box-shadow: 0 0 0 2px var(--chip-bg); pointer-events: none;
+    background: var(--accent); box-shadow: 0 0 0 2px var(--chip-bg); pointer-events: none;
   }
+  /* 每加一次歌 app.js 给主页 Tab 挂 .pop 约 0.6 秒：图标弹跳一次、蓝点弹出；减弱动态效果时只显示蓝点 */
+  .tab-item.pop .ico { animation: tab-bounce .55s ease-out; transform-origin: 50% 100%; }
+  .tab-item.has-new.pop::after { animation: dot-pop .35s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .tab-item.pop .ico, .tab-item.has-new.pop::after { animation: none; } }
   /* 资料库图标用用户给的 SVG（Desktop/Libra_svg.svg，12-03）：各段线宽写在 path 属性上，比从 .ico 继承的线宽优先，不用另写规则 */
   .tab-blank {
     display: block; position: fixed; z-index: 15; top: 0; left: 0; right: 0;

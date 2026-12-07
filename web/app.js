@@ -79,10 +79,44 @@ async function addAct(fn, errMsg = "加入失败") {
   if (!Adding.n) { if (ok) Adding.until = Date.now() + 5000; else showAdding(false); }
   setTimeout(poll, 150);
 }
-/* 窄屏：加歌成功且不在主页时，「主页」Tab 图标右上角出现小红点，表示当前播放有变动；进主页后消失（12-03 用户要求） */
+/* 加歌提示音（12-07 用户给的音效 emilianodleon-button-ui-sound-effect，3 KB、0.096 s，base64 内嵌，不用改打包清单）。
+   加歌提示要等网络返回才出现，已不在点按手势里，iOS 会拦 <audio>.play()；所以用 Web Audio：任意一次点按时创建并解锁 AudioContext，
+   之后随时可播。受手机静音键控制。n 只给测试计数。 */
+const AddSnd = {
+  ctx: null, buf: null, n: 0,
+  B64: "//vUxAAAJVG9HHXHgA3JRGEDP9AAIABTcNQIAx0FzPbFN6w04W9TZaVMrh1d5hsbmcDkZmJhiwHKYgEApdoTDAQCLeCxlzVaIJwdCsThBAc4h5ls92M5ydnWrFYnEMQxDEMOQ0CdmmdaHq9Xoeh6HmgaCGIYhiGGgaBoFzNM00PQ9D0PNM0ycFwNA0DQNAnBOC4FzNM0zTNM0zTQ9DzoQxDEMQw0DQNA6DTNM0zTNM0zTQ9DzoNA0DoQxDEMNA0C5mmaZpmmaZpmmdZoGgaBoGgaBoGgdBpmmaZpmmaZ1oeh50GgaBoHQhiGIYhh1oeh6Hoeh6Hoeo0MQxDDQNA0DQNA6DTNM0zTNM0zTNM6zQNA0DQNA0DQOhDDTNM0379+/j3iPHjx48iUpHhv379/e96UePHkQAAw8PDw8AAAAANmqexTEA1DAxV0PmMGtCfTDFQHEwM4QSNElQ/TCLG7EyywK+NmW6vjEkho837F5MNp7MdzGpBOI0gEgUMF6CEzV5ArQw5MGZMWagORV7MTxuMnSaWKZJDGZkPsYwD4Yqn6IgIMAQcMDQ8EgEJgEHgXNQCAMDikBzNmNIFhUGh4GwUrwXAJhphUUxjUD5hOMJkIA5goDUOjIHQIxhWgUBktZEWUM4MaQ6CobGEwLggIzDgCUaF1igEAkAkZ8FL0hXYQeay0dsZgqBSbdp2VtSGHp+lvb/775SPX8/q+Y1DLCodnmAv9jjv/7T4f3uO/ln11gozdXKok1xSp9Yd/WX+tp2/13Hv/uaJgLyz4pS7TtIEGHtdTRa07SNzos5Rt7viQ8Ma3rDfO45czVhdn+8xt7nvZUzpDJwWGoYtKXcXuYCqUuqwJUxbpaKpS6v/////////++Yd/f8xwy1vmu6/////////////Xeb/XeY97red1MHpBAjAeQE4GABRgA4B8YCSBOGCHgkxgIgO8YK8ACGBbggxgOABKYSwhTnx/A6JkeQ6aYkEGKmEkAlJgGYGMYFiA8GAygGBjRiZAKlsD//vUxCcD3aVHBh39gAvcO6AB/bW5Dy47MXU2kEPO48sHN2Y+naYAimXrwKIkki4LLWaSyA5NBragACXqlan2uDTgSSCl1QM16H4g+EtiVHQO9KqdelV3m2lcpjUSnsbEzKuXO/+f/r/1/8/ef57z7+uf3X6//7lTf/9///Wv3/5d//1jKUJj9Ws8v/X7/f4b3jz+5TRYAJdiznBu7H0RW+Xu+n/l/pVE7vW9vNfdrzGT+vNSmBpgGhgDwAeIgAMwBIASMA1AHTAhAEgwd0MoMJvA7TBUAGswF8J7MNGCWj6jk4EwxoM6MFDBITAYAKYw2RM0VjPSMxUJBwoluOFpyashdTqUoNPw7zpRRhwAJTxjseCYuyl2p5fiwTMnYcAECfImh1dWIvW0pd0GRFTF2FNmbaX2ylyYoPQZYcsaBMhLx3IEiPpQMykSyqVJPr2Sdk0mTe7ug6kVqTugpMnlFbKSz6SKmQWiit2dZMA5kBbsgikqp0Vsyk7oKCLC0MEnRU6mqQdlOcdU6xed3SZS6loLrSWyFEzop3d5iimmYqajXW6LOqyKGbI0cio3GKjGBANpmQx0DjeYwP/XMxhkt2MzJDTDHsBWsxsA7vMVVvsD/Sp7Uzq8poMTGE9TCjwvo7J4zXc+BKNMrgwzIITJI2MVUE6kGwEiUNlPGAgKSAMAAUFAFegXBZVVRlVLmDQQghMOgYoBpcoBApI8FAFPYKhAyqNFbDD4QclUaqzBUuTAoCMBgJLEsnAsNJuCQ2biIQC00ucFQILA+NOvAo0BoZL3FAFZVNNCXTTN0XcwWLSiGX1dJ63tfG/IYHdx4YMhUHw5jXlMPy2EvtA19+5VNPNPQxLVpNZXW687DjnN0eqIu/ZhEQpnZeV8bUSi8JsumYUCrLYzF3WjM24EMwHcaxDUZeN9LTz9eeUxEYCo8FXoZu/kMNadB3nWzijuuDEoJhpfToyHJz6KMfGIc0/kFOpcgenft5GyO/Fo7PxpxnZgupDUYiDb1HjiE8+ttyJC//vUxKoD7kns6A5/hMcsvZqB/mXo6Dt2V8SaGZx/ZY0yrL/daciy74vQzrgWIhAMcor/BEAzmBwASJgQoEUYEwBRmCPgwhhDwiGYbqcgGkUkjBlsxNWZwEpOmaZ4PB+4OmMb9qNmGVdCb5jDYYkYecDemEmgYRgigDYZEWBkZWmNxEbAp536LmRA8BQqYUCBhMFrOCAGRAVaJhYNmUXgdFiRmcKiwIcqcMAgwwaEgcFk1guCi55iAmmIQCDgwYVDAKDxgQIhUHAUFIbmaUHDMECxJjDoqIbgwYwywxFQcZiCKkWi3ItCJHJvGCUiaCnS0TbLFHSgiZUQOtKIQ4dSLEFvy1/QYGQiBcxrbUo4DgTDCthUweOChLiGMixAZKMcEGAFUNK10mXKjNQMCiEQ4cAVSW1R7HSmAmKElcXVMRMtgr5loJAfd61NQAOiihCrUqdEBYxszC0U5EkASjwKFTmlC/mHJymEa3okSygECvECRGUmOYFzTmTAQr5N+ZpwGNJixVgVLQ8FQR4oqmF3wSAAAwIKIyJGiGWmR/WEaqzlF8WcLfhVpIQwRERnBXUqQeGd0uSh6iQq5UholIZJdkohbtQNiDtmAajoXtecvi6jdFzBwywsOJaqoLqdkAEpgkgSXaJyOIsElQnkpSpiYAqfIANGiUbxaVFpjLcrdUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUAAABLI0k0mZyBiR4x6KYtHRiJBmPEsbtFxwSRmQKScQSx2FIHDpCZRjxmlgmmCkZvD5jIVGVIZZaMCIRpnEJoCpAKxFMZrAJNAWpipEwYMHJlTZaBFIJNJlGJqUBAwUNDDDbQAjIXDHjXuUaRaMY0cQEsjMTKhZMoEBNJoFbUXisEyCRgsakNEokJGkTDGRvL8pHJqg0JQNHHAvsXLNgU06CR4SzATqE5p7BY9//vUxFaD8wnqy6xzI2AAADSAAAAEL4YYKW6HQSgQBBDh48oZIAwKmORChAxiFhdoxSwV6ZaAhBBwSHplAg1gWnN6MUmB5RxZisYSqa7QhLDnQCIoOXxTSfSXrSVnUsUKRFMEACIkiIKIEki8L0S5ryPKqTPGjp/KDg4ULlAoM1hzHkAAxvkAxMiQMcZOcwg0MDPAAqxkinIOa9AVfJvDVOQbByoAPChBNEaSIhWBSZqAgUoveX6QxWaFQkKzMHC6gYmZw5ACHEhcCXw7EpfO1uWuWpTHqe93dmJSuEuVBsgf6pD0zOyq3LblHGoBiEDvy7UExiRZU1WzNW4dfaPz9lVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+  unlock() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!this.ctx) {
+        this.ctx = new AC();
+        const a = Uint8Array.from(atob(this.B64), (c) => c.charCodeAt(0)).buffer;
+        this.ctx.decodeAudioData(a, (b) => { this.buf = b; }, () => {});
+        const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start(0);   // 旧版 iOS 要在手势里真播一下才算解锁
+      }
+      if (this.ctx.state !== "running") this.ctx.resume();
+    } catch (_) { /* 没声音就算了 */ }
+  },
+  play() {
+    this.n++;
+    try {
+      if (!this.ctx || !this.buf || this.ctx.state !== "running") return;
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      g.gain.value = 0.6; s.buffer = this.buf; s.connect(g); g.connect(this.ctx.destination); s.start(0);
+    } catch (_) { /* 忽略 */ }
+  },
+};
+for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, () => { if (!AddSnd.ctx || AddSnd.ctx.state !== "running") AddSnd.unlock(); }, { capture: true, passive: true });
+/* 窄屏：加歌成功且不在主页时，「主页」Tab 图标右上角出现蓝点（12-07 红改蓝），表示当前播放有变动；进主页后消失（12-03 用户要求）。
+   12-07：每加一次，图标弹跳一次（挂 .pop 约 0.6 秒，CSS 动画）并响一声 */
+let popTimer = 0;
 function markHomeNew() {
   const h = document.querySelector('.tab-item[data-tab="home"]');
-  if (h && !h.classList.contains("active") && matchMedia("(max-width: 500px)").matches) h.classList.add("has-new");   // 宽屏没有 Tab 栏
+  if (!h || h.classList.contains("active") || !matchMedia("(max-width: 500px)").matches) return;   // 宽屏没有 Tab 栏
+  h.classList.add("has-new");
+  h.classList.remove("pop"); void h.offsetWidth; h.classList.add("pop");   // 连续加歌：从头再跳
+  clearTimeout(popTimer); popTimer = setTimeout(() => h.classList.remove("pop"), 650);
+  AddSnd.play();
 }
 function checkAdding() {
   if (Adding.n || !Adding.until || !S.st) return;

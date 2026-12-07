@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.9] - 2026-12-07
+
+### Changed
+- Phone "added to queue" mark on the Home tab: `.tab-item.has-new::after` uses `--accent` instead of `--danger`. Each add puts `.pop` on the tab for 650 ms: the icon runs `tab-bounce` (squash, 8 px jump with stretch, landing rebound; 0.55 s, origin at the bottom edge) and the dot runs `dot-pop`; Reduce Motion turns both off.
+- New `AddSnd` in `app.js`: the click sound (3 KB MP3, base64 inline) is played through Web Audio at gain 0.6, because the mark appears after the network reply, outside the tap gesture, where iOS blocks `<audio>.play()`. The `AudioContext` is created and unlocked on any `pointerdown` / `touchend`.
+
 ## [0.7.8] - 2026-12-07
 
 ### Changed
