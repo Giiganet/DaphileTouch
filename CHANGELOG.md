@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.8] - 2026-12-07
+
+### Changed
+- Phone lists: `#cur-list`, `.picker-body` and `.pick-list` keep only `--dock-h` as bottom padding (was `110px +` / `12px +`; the 110 px is the wide layout's room for the floating player bar, which `--dock-h` already covers). Scrolled to the end, the last row stops 8 px above the player bar.
+- Phone light mode: `--pbar-bg` is `rgba(255,255,255,.82)` and `.player::before` gets `blur(20px) saturate(180%)` in both themes; new `--tabbar-bg` (light `rgba(229,229,234,.82)`, dark `var(--chip-bg)`) with the same blur on the light `.tabbar`.
+- Phone light mode: the selected-tab capsule `--tab-pill-bg` is `#fff` with new `--tab-pill-sh: 0 1px 4px rgba(0,0,0,.14)`; dark mode keeps `#2c2c2e` and no shadow.
+
 ## [0.7.7] - 2026-12-06
 
 ### Changed

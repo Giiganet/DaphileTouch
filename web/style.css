@@ -707,17 +707,18 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
 .cur-table .q-alb { display: none; }   /* 专辑名第二行：只在手机窄屏显示 */
 .cur-table .cv-mark { display: none; }   /* 封面上的播放 / 暂停标记：只在手机窄屏显示（宽屏在序号列） */
 @media (max-width: 500px) {
-  :root { --side-w: 0px; --tab-h: 70px; --pw: 100vw; --tab-pill-bg: #d1d1d6; }   /* Tab 选中胶囊：比底条 #e5e5ea 深一档的浅灰（12-06 用户定，原黑色 #1c1c1e） */
-  :root[data-theme="dark"] { --tab-pill-bg: #2c2c2e; }   /* 深色：比底条 #3a3a3c 深一档（原纯黑） */
+  /* Tab 选中胶囊（12-07 用户定，见 bar-mock8 2b）：浅色白胶囊 + 淡阴影，浮在 82% 半透明灰底条上；深色不变（比底条 #3a3a3c 深一档 #2c2c2e，无阴影） */
+  :root { --side-w: 0px; --tab-h: 70px; --pw: 100vw; --tab-pill-bg: #fff; --tab-pill-sh: 0 1px 4px rgba(0, 0, 0, .14); --tabbar-bg: rgba(229, 229, 234, .82); }
+  :root[data-theme="dark"] { --tab-pill-bg: #2c2c2e; --tab-pill-sh: none; --tabbar-bg: var(--chip-bg); }
   .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar, .queue, .picker-resize, #btn-pick-close { display: none !important; }
   .main, .app.picker-open .main { padding-left: 0; transition: none; }
   /* 列表铺到 Tab 条下面（12-06 晚用户要求，见 bar-mock6）：深色毛玻璃才透得出列表。--dock-h = 播放条离 Tab 8 + 高 64 + 与列表间隔 8 + Tab；
-     底部留白加上 --dock-h，滚到底时最后一行停的位置和以前一样；scroll-padding 让定位滚动不把行藏到播放条后面 */
+     底部留白只留 --dock-h，滚到底时最后一行停在播放条上方 8px（宽屏那 110px 是给悬浮播放条的，--dock-h 已含播放条，叠上会多出 110，12-07 去掉）；
+     scroll-padding 让定位滚动不把行藏到播放条后面 */
   :root { --dock-h: calc(var(--tab-h) + 80px + env(safe-area-inset-bottom, 0px)); }
   .main { padding-bottom: 0; }
-  #cur-list { padding-bottom: calc(110px + var(--dock-h)); scroll-padding-bottom: var(--dock-h); }
-  .picker-body, .pick-list { padding-bottom: calc(12px + var(--dock-h)); scroll-padding-bottom: var(--dock-h); }
+  #cur-list, .picker-body, .pick-list { padding-bottom: var(--dock-h); scroll-padding-bottom: var(--dock-h); }
   .picker {
     left: 0; right: 0; width: auto; animation: none; border-right: 0;
     bottom: 0;
@@ -732,8 +733,10 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
     display: flex; position: fixed; z-index: 18; left: 16px; right: 16px;
     bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     height: 54px; padding: 4px; gap: 0; align-items: center;
-    background: var(--chip-bg); border-radius: 27px;
+    background: var(--tabbar-bg); border-radius: 27px;
   }
+  /* 浅色底条半透明 + 毛玻璃，透出后面滚过的列表（12-07）；深色仍是不透明 --chip-bg，不加。Tab 里没有 fixed 元素，加 backdrop-filter 不影响定位 */
+  :root:not([data-theme="dark"]) .tabbar { -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
   .tab-item {
     flex: 1 1 0; min-width: 0; height: 46px; padding: 0;
     display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -750,7 +753,7 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .tab-item { position: relative; z-index: 1; transition: color .2s ease; }
   .tab-pill {
     position: absolute; z-index: 0; top: 4px; left: 4px; width: 104px; height: 46px;
-    border-radius: 23px; background: var(--tab-pill-bg); pointer-events: none;
+    border-radius: 23px; background: var(--tab-pill-bg); box-shadow: var(--tab-pill-sh); pointer-events: none;
   }
   /* 窄屏资料库收起：不再向左滑出，改为短暂淡出（Tab 切换的「旧页淡出」） */
   .picker.closing { animation: tab-fade-out .14s ease-in forwards; }
@@ -885,13 +888,13 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .cur-table .cv-mark .qmark { width: 14px; height: 14px; fill: currentColor; }
   .tracks.cur-table td.cv .cv-box .ph, .tracks.cur-table td.cv .cv-box .ph.fmt { color: transparent; }   /* 没封面时的「MP3」等格式字被标记压住会显得乱，正在播放那首藏掉 */
   /* 播放条外框：胶囊改为圆角矩形（与线框图迷你条一致，圆角 16） */
-  /* 播放条底色（12-06 用户定，见 bar-mock4）：浅色纯白、深色毛玻璃；去掉 1px 边框，改双层阴影加强悬浮感。
+  /* 播放条底色（12-06 用户定，见 bar-mock4；12-07 浅色改 82% 白 + 毛玻璃，见 bar-mock8）：两套都是毛玻璃；去掉 1px 边框，浅色双层阴影加强悬浮感。
      毛玻璃画在 ::before 上：直接给 .player 加 backdrop-filter，里面 fixed 的设备下拉会改以播放条为定位基准 */
-  :root { --pbar-bg: #fff; --pbar-sh: 0 6px 16px rgba(0, 0, 0, .18), 0 18px 44px rgba(0, 0, 0, .34); --play-circle: #1d1d1f; --play-sym: #fff; }
+  :root { --pbar-bg: rgba(255, 255, 255, .82); --pbar-sh: 0 6px 16px rgba(0, 0, 0, .18), 0 18px 44px rgba(0, 0, 0, .34); --play-circle: #1d1d1f; --play-sym: #fff; }
   :root[data-theme="dark"] { --pbar-bg: rgba(58, 58, 60, .78); --pbar-sh: none; --play-circle: #f5f5f7; --play-sym: #1d1d1f; }   /* 深色不要阴影（12-06 晚用户要求） */
   .player { border-radius: 16px; background: transparent; border: 0; box-shadow: var(--pbar-sh); }
   .player::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--pbar-bg); pointer-events: none; }
-  :root[data-theme="dark"] .player::before { -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+  .player::before { -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
   /* 播放 / 暂停键：38px 圆底（浅色黑圆白符号，深色白圆黑符号），符号缩到 18px；三角右移 0.75px，重心正对圆心（实测差 0.13px，bar-mock6） */
   .player #btn-play { position: relative; z-index: 0; color: var(--play-sym); }
   .player #btn-play::before { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: var(--play-circle); z-index: -1; }
