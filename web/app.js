@@ -82,8 +82,11 @@ async function addAct(fn, errMsg = "加入失败") {
 /* 加歌提示音（12-07 用户给的音效 emilianodleon-button-ui-sound-effect，3 KB、0.096 s，base64 内嵌，不用改打包清单）。
    加歌提示要等网络返回才出现，已不在点按手势里，iOS 会拦 <audio>.play()；所以用 Web Audio：任意一次点按时创建并解锁 AudioContext，
    之后随时可播。受手机静音键控制。n 只给测试计数。 */
+/* 12-07：播放条按键音（用户给的 skyscraper_seven click-buttons 13，原 2 s 裁成 0.3 s、+6 dB、末 0.1 s 淡出，单声道 4.4 KB）共用同一个 AudioContext；
+   click() 音量 0.5，c 只给测试计数 */
 const AddSnd = {
-  ctx: null, buf: null, n: 0,
+  ctx: null, buf: null, bufB: null, n: 0, c: 0,
+  B64B: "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DEMxfikFhVN2/kJre4tLg24cSBLuennd6CWlutdEMwIGhzsl/rEXw/PmZN5wh0P0fn9zVS6UKt5Guf8Ocnf8/6ZUZio4OwLWdMQKsjFXQ0LqLCwkQYe6Cu5WFNz5L5VFAdLPJ0xBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVABq4L17VlJEU4akwFgeEnEtIo5yKgZKZnDcre//7csSogg9trQsNlG3JsiYhmZQNMAUAmqkx9U1JjzqmFJmpa0mqwy4alD/hqsa/6o1JvhhSG+N6SeFJcRsWY7GXGFFy5xK7JMt+79hYovySm5ZSxYUab/8VCSug2/HJTEFNRTQuMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//twxKCDzLjQ+EeYaUgAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==",
   B64: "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BcxrbUo4DgTDCthUweOChLiGMixAZKMcEGAFUNK10mXKjNQMCiEQ4cAVSW1R7HSmAmKElcXVMRMtgr5loJAfd61NQAOiihCrUqdEBYxszC0U5EkASjwKFTmlC/mHJymEa3okSygECvECRGUmOYFzTmTAQr5N+ZpwGNJixVgVLQ8FQR4oqmF3wSAAAwIKIyJGiGWmR/WEaqzlF8WcLfhVpIQwRERnBXUqQeGd0uSh6iQq5UholIZJdkohbtQNiDtmAajoXtecvi6jdFzBwywsOJaqoLqdkAEpgkgSXaJyOIsElQnkpSpiYAqfIANGiUbxaVFpjLcrdUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUAAABLI0k0mZyBiR4x6KYtHRiJBmPEsbtFxwSRmQKScQSx2FIHDpCZRjxmlgmmCkZvD5jIVGVIZZaMCIRpnEJoCpAKxFMZrAJNAWpipEwYMHJlTZaBFIJNJlGJqUBAwUNDDDbQAjIXDHjXuUaRaMY0cQEsjMTKhZMoEBNJoFbUXisEyCRgsakNEokJGkTDGRvL8pHJqg0JQNHHAvsXLNgU06CR4SzATqE5p7BY9//vUxFaD8wnqy6xzI2AAADSAAAAEL4YYKW6HQSgQBBDh48oZIAwKmORChAxiFhdoxSwV6ZaAhBBwSHplAg1gWnN6MUmB5RxZisYSqa7QhLDnQCIoOXxTSfSXrSVnUsUKRFMEACIkiIKIEki8L0S5ryPKqTPGjp/KDg4ULlAoM1hzHkAAxvkAxMiQMcZOcwg0MDPAAqxkinIOa9AVfJvDVOQbByoAPChBNEaSIhWBSZqAgUoveX6QxWaFQkKzMHC6gYmZw5ACHEhcCXw7EpfO1uWuWpTHqe93dmJSuEuVBsgf6pD0zOyq3LblHGoBiEDvy7UExiRZU1WzNW4dfaPz9lVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
   unlock() {
     try {
@@ -92,6 +95,8 @@ const AddSnd = {
         this.ctx = new AC();
         const a = Uint8Array.from(atob(this.B64), (c) => c.charCodeAt(0)).buffer;
         this.ctx.decodeAudioData(a, (b) => { this.buf = b; }, () => {});
+        const a2 = Uint8Array.from(atob(this.B64B), (c) => c.charCodeAt(0)).buffer;
+        this.ctx.decodeAudioData(a2, (b) => { this.bufB = b; }, () => {});
         const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start(0);   // 旧版 iOS 要在手势里真播一下才算解锁
       }
       if (this.ctx.state !== "running") this.ctx.resume();
@@ -105,6 +110,14 @@ const AddSnd = {
       g.gain.value = 0.6; s.buffer = this.buf; s.connect(g); g.connect(this.ctx.destination); s.start(0);
     } catch (_) { /* 忽略 */ }
   },
+  click() {
+    this.c++;
+    try {
+      if (!this.ctx || !this.bufB || this.ctx.state !== "running") return;
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      g.gain.value = 0.5; s.buffer = this.bufB; s.connect(g); g.connect(this.ctx.destination); s.start(0);
+    } catch (_) { /* 忽略 */ }
+  },
 };
 for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, () => { if (!AddSnd.ctx || AddSnd.ctx.state !== "running") AddSnd.unlock(); }, { capture: true, passive: true });
 /* 窄屏：加歌成功且不在主页时，「主页」Tab 图标右上角出现蓝点（12-07 红改蓝），表示当前播放有变动；进主页后消失（12-03 用户要求）。
@@ -113,6 +126,7 @@ let popTimer = 0;
 function markHomeNew() {
   const h = document.querySelector('.tab-item[data-tab="home"]');
   if (!h || h.classList.contains("active") || !matchMedia("(max-width: 500px)").matches) return;   // 宽屏没有 Tab 栏
+  document.querySelector(".tab-dot-fade")?.remove();   // 正在渐出的旧蓝点替身（views.js setTab）
   h.classList.add("has-new");
   h.classList.remove("pop"); void h.offsetWidth; h.classList.add("pop");   // 连续加歌：从头再跳
   clearTimeout(popTimer); popTimer = setTimeout(() => h.classList.remove("pop"), 650);
@@ -801,6 +815,12 @@ async function poll() {
    LMS 下载好插件更新后，serverstatus 返回 needsrestart:1，newplugins 末尾括号里是插件名；要重启 LMS 才会装上。
    每分钟查一次；点提示框确认后发 restartserver，等 LMS 重新上线、不再需要重启时刷新页面，载入新版。 */
 const Upd = { since: 0, t: 0 };
+/* 提示框小字「插件名 · 点此重启 LMS 安装」：「 LMS 」单独一段，手机窄屏由 style.css 藏掉，一行放得下（12-07）；textContent 与原文相同 */
+function updSub(name) {
+  const s = $("upd-sub"), e = document.createElement("span");
+  e.className = "upd-lms"; e.textContent = " LMS ";
+  s.textContent = (name ? name + " · " : "") + "点此重启"; s.append(e, "安装");
+}
 async function checkUpdate() {
   clearTimeout(Upd.t);
   let r = null;
@@ -813,16 +833,17 @@ async function checkUpdate() {
       Upd.since = 0;
       box.classList.remove("busy");
       $("upd-title").textContent = "插件更新已就绪";
-      $("upd-sub").textContent = "点此重启 LMS 安装";
+      updSub("");
       toast("LMS 没有按时重启完成，请到 Daphile 设置页查看");
     } else { Upd.t = setTimeout(checkUpdate, 3000); return; }
   }
   const ready = !!r && Number(r.needsrestart) === 1 && !Number(r.pluginsdownloading);
   if (ready) {
     const m = /\(([^()]*)\)\s*$/.exec(r.newplugins || "");
-    $("upd-sub").textContent = (m ? m[1] + " · " : "") + "点此重启 LMS 安装";
+    updSub(m ? m[1] : "");
   }
   box.hidden = !ready;
+  $("btn-set").classList.toggle("has-upd", ready);   // 手机窄屏：齿轮右上角蓝点（style.css），菜单关着也知道有更新
   Upd.t = setTimeout(checkUpdate, document.hidden ? 300000 : 60000);
 }
 function bindUpdate() {
@@ -1087,6 +1108,9 @@ function bindPlayer() {
   $("player").addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("#btn-shuffle, #btn-play, #btn-next");
     if (b && !b.disabled && psNarrow.matches && $("ps-sheet").hidden) tapHud(b);
+    // 按键音（12-07）：手机窄屏播放条的随机 / 播放暂停 / 下一首 / 封面心形；播放页开着时不响
+    const k = e.target.closest && e.target.closest("#btn-shuffle, #btn-play, #btn-next, #lcd-fav");
+    if (k && !k.disabled && psNarrow.matches && $("ps-sheet").hidden) AddSnd.click();
   }, true);
   bindTheme();
   // iOS Safari 只有页面上挂了 touchstart 监听时，手指按住才会触发 :active（行被点时的加深底色）

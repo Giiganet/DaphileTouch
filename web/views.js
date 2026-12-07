@@ -2188,11 +2188,22 @@ const Views = (() => {
         const from = { l: pr.left - tb.left, w: pr.width };
         const busy = !!pillAnim;
         if (pillAnim) { pillAnim.cancel(); pillAnim = null; }
+        // 进主页时蓝点不跟着 Tab 变宽挪位（12-07）：变宽前量好位置，原地放一个替身 1 秒渐出（style.css .tab-dot-fade）
+        const hn = t === "home" && items.find((b) => b.dataset.tab === "home" && b.classList.contains("has-new"));
+        if (hn) {
+          const r = hn.getBoundingClientRect(), g = document.createElement("i");
+          tabbar.querySelector(".tab-dot-fade")?.remove();
+          g.className = "tab-dot-fade";
+          g.style.left = (r.left - tb.left + r.width / 2 + 6) + "px"; g.style.top = (r.top - tb.top + 10) + "px";
+          g.addEventListener("animationend", () => g.remove());
+          setTimeout(() => g.remove(), 1200);   // 减弱动态效果时没有 animationend
+          tabbar.append(g);
+        }
         items.forEach((b) => {
           const on = b.dataset.tab === t;
           b.classList.toggle("active", on);
           b.setAttribute("aria-selected", on ? "true" : "false");
-          if (on && t === "home") b.classList.remove("has-new");   // 进主页：变动标记已看到
+          if (on && t === "home") b.classList.remove("has-new", "pop");   // 进主页：变动标记已看到（原位替身负责渐出）
         });
         document.getElementById("tab-search").hidden = true;   // 旧的空白页，搜索改用选曲窗口（12-03 第 6 步③）
         document.getElementById("app").dataset.tab = t;

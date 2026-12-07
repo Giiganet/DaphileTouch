@@ -807,6 +807,13 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .tab-item.pop .ico { animation: tab-bounce .55s ease-out; transform-origin: 50% 100%; }
   .tab-item.has-new.pop::after { animation: dot-pop .35s ease-out; }
   @media (prefers-reduced-motion: reduce) { .tab-item.pop .ico, .tab-item.has-new.pop::after { animation: none; } }
+  /* 进主页：蓝点原位 1 秒渐出（12-07）。views.js setTab 在 Tab 变宽前量好位置，放这个替身，样式同 .has-new::after */
+  .tab-dot-fade {
+    position: absolute; z-index: 2; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 0 2px var(--chip-bg); pointer-events: none;
+    animation: dot-fade 1s ease-in forwards;
+  }
+  @keyframes dot-fade { to { opacity: 0; } }
   /* 资料库图标用用户给的 SVG（Desktop/Libra_svg.svg，12-03）：各段线宽写在 path 属性上，比从 .ico 继承的线宽优先，不用另写规则 */
   .tab-blank {
     display: block; position: fixed; z-index: 15; top: 0; left: 0; right: 0;
@@ -833,6 +840,10 @@ body.bigvu-open .picker { bottom: calc(226px + env(safe-area-inset-bottom, 0px))
   .set-pop .upd-ico, .set-pop .upd-radar { width: 22px; height: 22px; margin: 0 1px; }
   .set-pop .upd-title { font-size: 14px; }
   .set-pop .upd-sub { font-size: 11.5px; line-height: 1.35; }
+  .set-pop .upd-lms { display: none; }   /* 小字去掉「LMS」：「…· 点此重启安装」一行放得下（12-07，11.5px 时末字「装」会掉行） */
+  /* 有插件更新：齿轮右上角蓝点，跟扫描中同款（12-07）；顶栏底色是 --bg，隔离圈也用 --bg */
+  .topbar #btn-set.has-upd::after { content: ""; position: absolute; top: 7px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .topbar #btn-set.has-upd::after, .topbar #btn-set.scanning::after { box-shadow: 0 0 0 2px var(--bg); }
   .set-pop:not(.pop-in) .upd-box { animation: none; }   /* 菜单展开动画结束摘掉 .pop-in 时，别让 upd-in 再滑一次 */
   /* 当前播放标题栏（12-03 用户定）：左上齿轮 | 中间设备名 ⌄（点开下拉选设备）| 右上「存为列表」（只留图标）+ 清空。
      「当前播放设备」字样和「N 首」放不下，先不显示 */

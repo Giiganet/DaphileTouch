@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.10] - 2026-12-07
+
+### Added
+- Phone: `#btn-set.has-upd` puts a 7 px `--accent` dot on the gear while a plugin update is ready (`checkUpdate` toggles it); the isolation ring of this dot and of the scanning dot uses `--bg` in the top bar.
+- Phone player-bar key click: `AddSnd.click()` plays a second inline sound (0.3 s, mono, 4.4 KB) at gain 0.5 for `#btn-shuffle`, `#btn-play`, `#btn-next` and `#lcd-fav`; silent on wide screens and while the player sheet is open.
+
+### Changed
+- Update card subtitle is built by `updSub()` with “ LMS ” in a `.upd-lms` span, hidden in the phone gear menu so it fits on one line; text content is unchanged.
+- Going to Home no longer moves the “added” dot: `setTab` measures it before the tab widens and leaves a `.tab-dot-fade` stand-in that fades out over 1 s.
+
 ## [0.7.9] - 2026-12-07
 
 ### Changed
