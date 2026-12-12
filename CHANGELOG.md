@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.11] - 2026-12-12
+
+### Added
+- Tapping a folder now loads it before opening it (`folderTap()` in `views.js`): the picker body gets `.folder-lock` (`pointer-events: none`) at once; after 150 ms the tapped row gets `.loading` (`--hover` background), its `.chev` arrow becomes an 8-spoke `.spin` SVG (0.8 s, `steps(8)`; 1.6 s with Reduce Motion) and `.folder-busy` dims the other rows to .45. The result is handed to `folders()` through `folderPre`, so each folder is read once. Read errors show a toast; if the page changed or the picker closed meanwhile, nothing opens.
+
+### Fixed
+- Phone: closing the picker through `showPicker(false)` (play now, `Views.closePicker()`) returns the tab bar to Home from Library, Favorites or Search, saving the Library / Search position first; before, only the swipe close (`pickRelease`) did.
+
+### Changed
+- Player-bar key click replaced with a new 0.21 s sound (mono, 2.1 KB, −9 dB to match the old level); `AddSnd.click()` gain 0.5 → 0.4.
+- Folder-row `›` colour moved from an inline style to `.list li .chev`.
+
 ## [0.7.10] - 2026-12-07
 
 ### Added

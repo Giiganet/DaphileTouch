@@ -317,7 +317,7 @@ const Views = (() => {
         ${it.lead || (it.thumb !== undefined ? thumb(it.thumb, it.fmt) : "")}
         <div class="grow">${esc(it.name)}${it.sub ? `<div class="sub">${esc(it.sub)}</div>` : ""}</div>
         ${it.track ? favBtn() : it.add && it.more ? plusBtn(`data-add="${i}"${it.addHidden ? " hidden" : ""}`) : ""}
-        ${it.more ? `<span style="color:var(--text3)">›</span>` : ""}
+        ${it.more ? `<span class="chev">›</span>` : ""}
       </li>`).join("")}</ul>` : empty("没有内容"));
     // title 为空：分类首页（文件夹、收藏），数量放窗口顶部；否则是子目录，数量放详情标题行
     if (title) setTitle(title, items.length, "项");
@@ -330,7 +330,7 @@ const Views = (() => {
       const it = items[li.dataset.i];
       if (it.tap) return it.tap(li);   // 例如喜爱里文件已不在的行：点了问怎么处理，不再加入
       if (single(it)) return addRow(li, it.add, it.name);
-      onPick(it);
+      onPick(it, li);
     });
     markRows(S.cur);
   }
@@ -432,6 +432,34 @@ const Views = (() => {
     return { stop: () => { stopped = true; io.disconnect(); } };
   }
 
+  /* 点文件夹：先在原页面读目录（NAS 可能要几秒），读完再进下一层（12-11 用户选小样 A）。
+     读取期间整页锁住防误点；超过 150ms 还没读完，被点那一行的 › 换成转圈、底色加深，其他行变淡 */
+  const SPIN = `<svg class="spin" viewBox="0 0 24 24" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<line x1="12" y1="3" x2="12" y2="7" opacity="${(0.25 + i * 0.75 / 7).toFixed(2)}" transform="rotate(${i * 45} 12 12)"/>`).join("")}</svg>`;
+  const folderPre = new Map();   // 已读好的目录，folders() 取用一次
+  let folderBusy = false;
+  async function folderTap(li, arg) {
+    if (folderBusy) return;
+    folderBusy = true;
+    const box = content(), me = current;
+    box.classList.add("folder-lock");
+    const chev = li && li.querySelector(".chev"), old = chev ? chev.innerHTML : "";
+    const show = setTimeout(() => {
+      if (!li) return;
+      li.classList.add("loading"); box.classList.add("folder-busy");
+      if (chev) chev.innerHTML = SPIN;
+    }, 150);
+    let r = null;
+    try { r = await LMS.folder(arg.id); } catch (e) { toast("读取失败：" + e.message); }
+    clearTimeout(show);
+    box.classList.remove("folder-lock", "folder-busy");
+    if (li) li.classList.remove("loading");
+    if (chev) chev.innerHTML = old;
+    folderBusy = false;
+    if (!r || current !== me || !pickerOpen()) return;   // 读的时候已离开这一页：不再跳
+    folderPre.set(arg.id, r);
+    open("folder", arg);
+  }
+
   /* ---------- 专辑目录（目录里直接有曲目）：顶部封面 + 专辑信息 + 「▶ 播放」「＋ 加入」，下面是曲目表 ---------- */
   const FMT = { flc: "FLAC", wav: "WAV", aif: "AIFF", alc: "ALAC", mp3: "MP3", aac: "AAC", mp4: "AAC", ogg: "Ogg",
     ops: "Opus", dsf: "DSD", dff: "DSD", wvp: "WavPack", ape: "APE", wma: "WMA" };
@@ -484,7 +512,7 @@ const Views = (() => {
         return `<li data-o="${i}">
           ${lead(dir ? "folder" : f.type === "playlist" ? "playlist" : "other", dir ? f.id : "")}
           <div class="grow">${esc(f.filename)}</div>
-          ${dir ? plusBtn(`data-add="${i}" hidden`) + `<span style="color:var(--text3)">›</span>` : ""}
+          ${dir ? plusBtn(`data-add="${i}" hidden`) + `<span class="chev">›</span>` : ""}
         </li>`; }).join("")}</ul>` : ""}`;
     bindTracks((e) => {
       const pb = e.target.closest("[data-playall]");
@@ -499,7 +527,7 @@ const Views = (() => {
       }
       const li = e.target.closest("li[data-o]");
       const o = li && others[li.dataset.o];
-      if (o && o.type === "folder") open("folder", { id: o.id, name: o.filename, depth: depth + 1, net });
+      if (o && o.type === "folder") folderTap(li, { id: o.id, name: o.filename, depth: depth + 1, net });
     });
     const box = document.getElementById("ls");
     if (box) pager = probeFolders(box);
@@ -509,7 +537,8 @@ const Views = (() => {
   /* depth 是正在打开的这一层：0 = 文件夹首页（列出 Internal/Network/RAM Drives），1 = 打开磁盘（列出卷），
      2 = 打开卷本身（如 Daphile_Music、NAS），3 起才是卷里的文件夹。磁盘和卷不显示「＋」 */
   async function folders(folderId, name, depth = 0, net = false) {
-    const r = await LMS.folder(folderId);
+    const r = folderPre.get(folderId) || await LMS.folder(folderId);
+    folderPre.delete(folderId);
     // 卷里的文件夹直接放着曲目 → 当作专辑显示；卷本身（根目录散放几首歌也一样）仍按文件夹列出
     if (depth >= 3 && (r.folder_loop || []).some((f) => f.type === "track")) {
       return albumFolder(folderId, name, r.folder_loop, depth, net);
@@ -533,8 +562,8 @@ const Views = (() => {
         addHidden: isDir && !sys,   // 「＋」只给最后一级（直接放着曲目的）目录：先藏起来，probeFolders 看过里面有曲目才露出
       };
     });
-    list(name || "", items, (f) => {
-      if (f.type === "folder") open("folder", { id: f.id, name: f.name, depth: depth + 1, net: f.net });
+    list(name || "", items, (f, li) => {
+      if (f.type === "folder") folderTap(li, { id: f.id, name: f.name, depth: depth + 1, net: f.net });
     });
     const box = document.getElementById("ls");
     if (box) pager = probeFolders(box);   // 换页面时 reset() 会停掉它
@@ -1797,6 +1826,13 @@ const Views = (() => {
     }
     if (p.hidden) return;
     saveFolders();   // 在文件夹里关窗口：记下位置，短时间内再点「文件夹」回到这里
+    // 窄屏：关窗口时 Tab 回主页（12-11）。playNow、closePicker 不经过 pickRelease，原来 Tab 会停在资料库 / 喜爱 / 搜索；滑动关闭由 pickRelease 自己处理
+    const tab = app.dataset.tab;
+    if (!swiped && isNarrow() && tabHome && (tab === "lib" || tab === "fav" || tab === "search")) {
+      if (tab === "lib") libSave();
+      if (tab === "search") srchSave();
+      tabHome();
+    }
     if (swiped) main.style.transition = "padding-left .18s ease-in";   // 和窗口滑出用同一条曲线，「当前播放」的左边一直贴着窗口右边线
     app.classList.remove("picker-open");   // 「当前播放」同时移回原位
     if (pager) { pager.stop(); pager = null; }

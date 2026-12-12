@@ -150,6 +150,15 @@ img { display: block; }
   border-bottom: 1px solid var(--line);
 }
 .list li .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 点文件夹读取中（12-11）：整页锁住；超过 150ms 被点行的 › 换转圈、底色加深，其他行变淡 */
+.picker-body.folder-lock { pointer-events: none; }
+.picker-body.folder-busy .list li:not(.loading) { opacity: .45; transition: opacity .15s; }
+.list li.loading { background: var(--hover); }
+.list li .chev { color: var(--text3); display: inline-flex; align-items: center; justify-content: center; min-width: 18px; }
+.spin { width: 18px; height: 18px; display: block; animation: spin8 .8s steps(8) infinite; }
+.spin line { stroke: var(--text2); stroke-width: 2.2; stroke-linecap: round; }
+@keyframes spin8 { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 1.6s; } }
 .list li .sub { color: var(--text2); font-size: 12px; }
 .list li .thumb { width: 40px; height: 40px; border-radius: 4px; background: var(--row); object-fit: cover; flex: none; }
 /* 文件夹行首：40px 灰色圆角方块里放图标；专辑目录有封面时换成封面 */
